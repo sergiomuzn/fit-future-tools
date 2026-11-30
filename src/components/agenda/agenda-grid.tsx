@@ -1504,6 +1504,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
                     ? `${formatNameUpper(clientMap.get(e.id)?.nombre) ?? "?"}${renovarSufijo(e.id)}`
                     : (e.titulo ? markUnregistered(formatNameUpper(e.titulo) ?? e.titulo) : ""),
                   prueba: e.prueba,
+                  clientId: e.id ?? null,
                 }))
                 .filter((n) => n.nombre);
               const nombres = nombresConPrueba.map((n) => n.nombre);
@@ -1529,6 +1530,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               return (
                 <SessionSummaryHover
                   key={session.id}
+                  servicioSlug={servicioSlug}
                   servicio={servicios.find((x) => x.slug === servicioSlug)?.nombre ?? session.titulo ?? "Sesión"}
                   color={fill ?? null}
                   horario={`${session.hora_inicio.slice(0, 5)} – ${session.hora_fin.slice(0, 5)}`}

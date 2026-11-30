@@ -1,3 +1,4 @@
+import { SessionClientStripe } from "@/components/clients/session-client-stripe";
 import { isMarkedUnregistered, stripUnregistered } from "@/lib/unregistered-client";
 import { useEffect, useState, type ReactElement } from "react";
 import { StickyNote, Users } from "lucide-react";
@@ -5,11 +6,12 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import { cn, formatNameTitle } from "@/lib/utils";
 
 /** Cliente del resumen; `prueba` marca que tiene activada la Sesión de Prueba. */
-export type HoverName = { nombre: string; prueba?: boolean };
+export type HoverName = { nombre: string; prueba?: boolean; clientId?: string | null };
 
 interface Props {
   children: ReactElement;
   servicio: string;
+  servicioSlug: string;
   color?: string | null;
   horario: string;
   plazas: string;
@@ -21,9 +23,9 @@ interface Props {
 }
 
 /** Session summary bubble shown on hover, styled like the Agenda session menu header. */
-export function SessionSummaryHover({ children, servicio, color, horario, plazas, entrenador, nombres, nota, tailTop = "top-4" }: Props) {
+export function SessionSummaryHover({ children, servicio, servicioSlug, color, horario, plazas, entrenador, nombres, nota, tailTop = "top-4" }: Props) {
   const notaTxt = nota?.trim();
-  const entries = nombres.map((n) => (typeof n === "string" ? { nombre: n, prueba: false } : { nombre: n.nombre, prueba: !!n.prueba }));
+  const entries = nombres.map((n) => (typeof n === "string" ? { nombre: n, prueba: false } : { nombre: n.nombre, prueba: !!n.prueba, clientId: n.clientId }));
   // Narrow windows have no room beside the session, so the bubble goes under it.
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
@@ -63,8 +65,8 @@ export function SessionSummaryHover({ children, servicio, color, horario, plazas
           <ul className="space-y-1">
             {entries.map((e, i) => (
               <li key={i} className="relative flex items-center gap-1.5 truncate rounded-md bg-muted/50 px-2 py-1 text-xs font-medium">
-                {/* Green stripe: this client has Sesión de Prueba active, glued to the box's left edge */}
-                {e.prueba && <span aria-hidden className="pointer-events-none absolute left-0 top-0 h-full w-1 rounded-l-md bg-state-prueba" />}
+                {/* Status stripe glued to the client box, with its own explanation. */}
+                <SessionClientStripe clientId={e.clientId} servicioSlug={servicioSlug} prueba={e.prueba} fullHeight />
                 <span className="truncate">{formatNameTitle(stripUnregistered(e.nombre))}</span>
                 {isMarkedUnregistered(e.nombre) && <span className="shrink-0 rounded border border-dashed px-1 text-[10px] font-normal text-muted-foreground">No registrado</span>}
               </li>

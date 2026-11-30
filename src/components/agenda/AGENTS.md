@@ -1,1 +1,2 @@
 - Keep propagation weeks as a nullable local draft, deriving untouched values from the loaded configuration and clearing drafts between openings, so asynchronous defaults cannot overwrite saved settings.
+- Share client status stripes across session editors and hover summaries through the presentation-only SessionClientStripe component using service-specific balance rules and existing bono query keys; indicators must never mutate accounting.

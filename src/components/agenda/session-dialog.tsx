@@ -1,3 +1,4 @@
+import { SessionClientStripe } from "@/components/clients/session-client-stripe";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -1096,7 +1097,8 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
               <div className="flex flex-col gap-2">
               {groupClientIds.map((cid, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <div className="flex-1 min-w-0">
+                  <div className="relative flex-1 min-w-0 [&>div>div>input]:rounded-l-none">
+                    <SessionClientStripe clientId={cid} servicioSlug={servicioSlug} prueba={(groupMembersData ?? []).some((row) => row.client_id === cid && row.tipo === "prueba" && row.estado !== "cancelada")} />
                     <ClientPicker key={`p-${i}-${pickerResetKey}`}
                       hideClearButton
                       value={cid}
@@ -1127,7 +1129,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
               ))}
               </div>
             ) : (
-              <div className="flex items-start gap-2"><div className="relative min-w-0 flex-1 [&>div>div>input]:rounded-l-none">{esPrueba && <span aria-hidden className="pointer-events-none absolute left-0 top-0 h-9 w-1 rounded-l-md bg-state-prueba" />}
+              <div className="flex items-start gap-2"><div className="relative min-w-0 flex-1 [&>div>div>input]:rounded-l-none"><SessionClientStripe clientId={clientId} servicioSlug={servicioSlug} prueba={esPrueba} />
                 <ClientPicker key={`p-${pickerResetKey}`}
                       hideClearButton
                   value={clientId}
