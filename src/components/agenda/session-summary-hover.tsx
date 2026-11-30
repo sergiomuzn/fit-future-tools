@@ -24,10 +24,23 @@ interface Props {
 
 /** Session summary bubble shown on hover, styled like the Agenda session menu header. */
 export function SessionSummaryHover({ children, servicio, servicioSlug, color, horario, plazas, entrenador, nombres, nota, tailTop = "top-4" }: Props) {
+  const [open, setOpen] = useState(false);
   const notaTxt = nota?.trim();
   const entries = nombres.map((n) => (typeof n === "string" ? { nombre: n, prueba: false } : { nombre: n.nombre, prueba: !!n.prueba, clientId: n.clientId }));
   // Narrow windows have no room beside the session, so the bubble goes under it.
   const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = () => setOpen(false);
+    // Scroll does not reliably emit pointerleave when the session moves away.
+    // Capture also catches scrolling inside the Agenda's nested containers.
+    window.addEventListener("scroll", dismiss, { capture: true, passive: true });
+    window.addEventListener("wheel", dismiss, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("wheel", dismiss, true);
+    };
+  }, [open]);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 639px)");
     const sync = () => setNarrow(mq.matches);
@@ -36,7 +49,7 @@ export function SessionSummaryHover({ children, servicio, servicioSlug, color, h
     return () => mq.removeEventListener("change", sync);
   }, []);
   return (
-    <HoverCard openDelay={900} closeDelay={60}>
+    <HoverCard open={open} onOpenChange={setOpen} openDelay={900} closeDelay={60}>
       <HoverCardTrigger asChild>{children}</HoverCardTrigger>
       <HoverCardContent side={narrow ? "bottom" : "right"} align="start" sideOffset={8} className="group w-60 rounded-xl border-0 p-0 shadow-xl">
         {/* Tail pointing at the session this summary comes from */}
