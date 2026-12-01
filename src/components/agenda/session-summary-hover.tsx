@@ -1,4 +1,5 @@
 import { SessionClientStripe } from "@/components/clients/session-client-stripe";
+import { useColores } from "@/lib/colors";
 import { isMarkedUnregistered, stripUnregistered } from "@/lib/unregistered-client";
 import { useEffect, useState, type ReactElement } from "react";
 import { StickyNote, Users } from "lucide-react";
@@ -24,6 +25,9 @@ interface Props {
 
 /** Session summary bubble shown on hover, styled like the Agenda session menu header. */
 export function SessionSummaryHover({ children, servicio, servicioSlug, color, horario, plazas, entrenador, nombres, nota, tailTop = "top-4" }: Props) {
+  const { servicioColor } = useColores();
+  // The service marker is independent of the session's trial/cancellation state.
+  const summaryServiceColor = servicioColor(servicioSlug) ?? color;
   const [open, setOpen] = useState(false);
   const notaTxt = nota?.trim();
   const entries = nombres.map((n) => (typeof n === "string" ? { nombre: n, prueba: false } : { nombre: n.nombre, prueba: !!n.prueba, clientId: n.clientId }));
@@ -63,7 +67,7 @@ export function SessionSummaryHover({ children, servicio, servicioSlug, color, h
         />
         <div className="rounded-t-xl bg-primary px-3.5 py-2.5 text-primary-foreground">
           <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color ?? undefined }} />
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: summaryServiceColor ?? undefined }} />
             <span className="truncate">{servicio}</span>
             <span className="ml-auto shrink-0 text-xs font-normal text-primary-foreground/65">({plazas})</span>
           </div>
