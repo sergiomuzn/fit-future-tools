@@ -1,6 +1,7 @@
+import { agendaPresentationMembers, agendaQueuePresentationMembers } from "@/lib/agenda-presentation-members";
 import { markUnregistered } from "@/lib/unregistered-client";
 import { sessionCancelledBadgeCount } from "@/lib/session-cancelled-count";
-import { sessionNotePresentation, sessionSharedNote } from "@/lib/session-note-presentation";
+import { sessionProtagonistPresentation, sessionSharedNote } from "@/lib/session-note-presentation";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,7 +32,7 @@ import { useBehaviorConfig } from "@/lib/behavior-config";
 import { useCenterConfig } from "@/lib/center-schedule";
 import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors";
 import { useServicios } from "@/lib/servicios";
-import { abreviaturaServicio, sessionLabelClients, sessionMainLabel } from "@/lib/session-label";
+import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -339,10 +340,10 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
     queryFn: async () => {
       const { data } = await (supabase as any)
         .from("reserva_cola")
-        .select("clave")
+        .select("id,client_id,clave")
         .eq("fecha", isoDate)
         .in("estado", ["en_cola", "ofrecida"]);
-      return (data ?? []) as { clave: string }[];
+      return (data ?? []) as { id: string; client_id: string; clave: string }[];
     },
     refetchInterval: 1000,
   });
@@ -1485,9 +1486,13 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               const multiPlaza = plazas > 1;
               const renovarSufijo = (_clientId: string | null | undefined) => "";
               const summary = sessionBlockSummary(agendaBlockMembers(session, sessions), behavior.graciaAutoRealizadaMin);
-              const notePresentation = sessionNotePresentation(agendaBlockMembers(session, sessions));
+              const colaKey = sessionQueueKey(session);
+              const enCola = colaKey ? colaCounts.get(colaKey) ?? 0 : 0;
+              const presentationMembers = agendaQueuePresentationMembers(session, agendaPresentationMembers(session, sessions),
+                colaDia.filter((entry) => colaKey !== null && normalizeQueueKey(entry.clave) === colaKey));
+              const notePresentation = sessionProtagonistPresentation(presentationMembers, enCola);
               const todoPrueba = blockAllTrial(agendaBlockMembers(session, sessions));
-              const estadoForColor = summary.estado === "cancelada" ? "cancelada" : todoPrueba
+              const estadoForColor = notePresentation.kind === "cola" ? "reservada" : summary.estado === "cancelada" ? "cancelada" : todoPrueba
                 ? "prueba"
                 : needsRenewal && !multiPlaza
                   ? "renovacion"
@@ -1495,7 +1500,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               // Same exact block and reserved/available rule as the session panel.
               const groupCountLabel = sessionPlaces(plazas, reservedSessionPlaces(agendaBlockMembers(session, sessions))).label;
               // Clientes de la sesión (grupo, franja compartida o sesión suelta).
-              const nameEntries = sessionLabelClients(agendaBlockMembers(session, sessions))
+              const nameEntries = notePresentation.protagonists
                 .map((m) => ({ id: m.client_id, titulo: m.titulo ?? null, prueba: m.tipo === "prueba" }));
               const nombresConPrueba: HoverName[] = nameEntries
                 .map((e) => ({
@@ -1517,12 +1522,10 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
 
               const isUltraCompact = height <= 20;
               const isCompact = height <= 36;
-              const isCanceladaNC = summary.estado === "cancelada" && summary.cancelled.every((row) => row.no_contabilizar);
+              const isCanceladaNC = notePresentation.kind !== "cola" && summary.estado === "cancelada" && summary.cancelled.every((row) => row.no_contabilizar);
               const isPorConfirmar = session.estado === "reservada" && (session as any).por_confirmar;
               const fill = sessionFillColor(colores, { ...(session as any), servicio_slug: servicioSlug }, estadoForColor);
-              const colaKey = sessionQueueKey(session);
-              const enCola = colaKey ? colaCounts.get(colaKey) ?? 0 : 0;
-              const cancelados = sessionCancelledBadgeCount(agendaBlockMembers(session, sessions), enCola);
+              const cancelados = sessionCancelledBadgeCount(presentationMembers, enCola);
               const blockBookings = session.slot_instance_id
                 ? sessions.filter((row) => row.slot_instance_id === session.slot_instance_id)
                 : members ?? [session];
@@ -1536,16 +1539,17 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
                   horario={`${session.hora_inicio.slice(0, 5)} – ${session.hora_fin.slice(0, 5)}`}
                   plazas={groupCountLabel}
                   entrenador={session.trainer_id ? trainers.find((t) => t.id === session.trainer_id)?.nombre ?? null : null}
-                  nombres={notePresentation.active.some((row) => row.client_id || row.titulo?.trim()) ? nombresConPrueba : []}
-                  cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente") }))}
-                  nota={notePresentation.nota}
+                  nombres={notePresentation.kind !== "cancelados" ? nombresConPrueba : []}
+                  cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente"), incidencia: notePresentation.kind === "cancelados" ? row.incidencia : null }))}
+                  nota={notePresentation.kind === "cancelados" ? null : notePresentation.nota}
+                  tipoClientes={notePresentation.kind === "cola" ? "cola" : "reservados"}
                 >
                 <div
                   data-session
                   data-online-booking={onlineDistinction || undefined}
                   className={cn(
                     "absolute rounded-md shadow-sm cursor-pointer overflow-hidden border border-black/5 transition-shadow hover:shadow-md",
-                    isUltraCompact ? "px-1 py-0 text-[9px]" : "px-2 py-1 text-xs",
+                    isUltraCompact ? "px-1 py-0 text-[9px]" : notePresentation.nota ? "px-2 py-0.5 text-xs" : "px-2 py-1 text-xs",
                     fill
                       ? "text-white"
                       : isGroup && (multiPlaza || !!(session as any).group_id) && estadoForColor !== "cancelada" && estadoForColor !== "prueba"
@@ -1640,9 +1644,9 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
                       </div>
                       {notePresentation.nota && nombres.length > 0 && (
                         <div
-                          className="text-[10px] opacity-90 italic whitespace-pre-wrap break-words"
+                          className="truncate text-[10px] leading-tight opacity-90 italic"
                         >
-                          {notePresentation.nota}
+                          {notePresentation.nota.replace(/\n/g, " · ")}
                         </div>
                       )}
                     </>

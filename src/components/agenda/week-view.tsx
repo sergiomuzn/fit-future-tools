@@ -1,6 +1,7 @@
+import { agendaPresentationMembers, agendaQueuePresentationMembers } from "@/lib/agenda-presentation-members";
 import { blockAllTrial } from "@/lib/session-trial";
 import { sessionCancelledBadgeCount } from "@/lib/session-cancelled-count";
-import { sessionNotePresentation } from "@/lib/session-note-presentation";
+import { sessionProtagonistPresentation } from "@/lib/session-note-presentation";
 import { markUnregistered } from "@/lib/unregistered-client";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
 import { sessionBlockKey, sessionBlockSummary } from "@/lib/session-state";
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { useCenterConfig } from "@/lib/center-schedule";
 import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors";
 import { useServicios } from "@/lib/servicios";
-import { abreviaturaServicio, sessionLabelClients, sessionMainLabel } from "@/lib/session-label";
+import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
 import { useBehaviorConfig } from "@/lib/behavior-config";
 import { hasOnlineBookingDistinction, normalizeQueueKey, sessionQueueKey } from "./online-booking";
 import { agendaBlockMembers, useOnlineAgendaVisibility } from "./use-online-bookings";
@@ -113,11 +114,11 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
     queryFn: async () => {
       const { data } = await (supabase as any)
         .from("reserva_cola")
-        .select("clave")
+        .select("id,client_id,clave")
         .gte("fecha", from)
         .lte("fecha", to)
         .in("estado", ["en_cola", "ofrecida"]);
-      return (data ?? []) as { clave: string }[];
+      return (data ?? []) as { id: string; client_id: string; clave: string }[];
     },
     refetchInterval: 1000,
   });
@@ -263,8 +264,12 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                       (session as any).servicio_slug ??
                       (isGroup ? servicioGrupoSlug : "") ??
                       "";
-                    const notePresentation = sessionNotePresentation(agendaBlockMembers(session, sessions));
-                    const nombresConPrueba: HoverName[] = sessionLabelClients(agendaBlockMembers(session, sessions))
+                    const colaKey = sessionQueueKey(session);
+                    const enCola = colaKey ? colaCounts.get(colaKey) ?? 0 : 0;
+                    const presentationMembers = agendaQueuePresentationMembers(session, agendaPresentationMembers(session, sessions),
+                      colaSemana.filter((entry) => colaKey !== null && normalizeQueueKey(entry.clave) === colaKey));
+                    const notePresentation = sessionProtagonistPresentation(presentationMembers, enCola);
+                    const nombresConPrueba: HoverName[] = notePresentation.protagonists
                       .map((m) => ({ nombre: m.client_id ? clientMap.get(m.client_id)?.nombre ?? "?" : markUnregistered(m.titulo ?? "?"), prueba: m.tipo === "prueba", clientId: m.client_id }));
                     const nombres = nombresConPrueba.map((n) => n.nombre);
                     const ocupados = reservedSessionPlaces(agendaBlockMembers(session, sessions));
@@ -277,11 +282,9 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                     const abrev = mostrarAbrev ? (servicioAbrevMap.get(slug) ?? "") : "";
                     const summary = sessionBlockSummary(agendaBlockMembers(session, sessions), behavior.graciaAutoRealizadaMin);
                     const todoPrueba = blockAllTrial(agendaBlockMembers(session, sessions));
-                    const blockColor = summary.estado === "cancelada" ? "cancelada" : todoPrueba ? "prueba" : summary.estado;
+                    const blockColor = notePresentation.kind === "cola" ? "reservada" : summary.estado === "cancelada" ? "cancelada" : todoPrueba ? "prueba" : summary.estado;
                     const fill = sessionFillColor(colores, { ...(session as any), servicio_slug: slug }, blockColor);
-                    const colaKey = sessionQueueKey(session);
-                    const enCola = colaKey ? colaCounts.get(colaKey) ?? 0 : 0;
-                    const cancelados = sessionCancelledBadgeCount(agendaBlockMembers(session, sessions), enCola);
+                    const cancelados = sessionCancelledBadgeCount(presentationMembers, enCola);
                     return (
                       <SessionSummaryHover
                         key={session.id}
@@ -291,9 +294,10 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                         horario={`${session.hora_inicio.slice(0, 5)} – ${session.hora_fin.slice(0, 5)}`}
                         plazas={places.label}
                         entrenador={trainerMap.get(session.trainer_id ?? "")?.nombre ?? null}
-                        nombres={notePresentation.active.some((row) => row.client_id || row.titulo?.trim()) ? nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null })) : []}
-                        cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente") }))}
-                        nota={notePresentation.nota}
+                        nombres={notePresentation.kind !== "cancelados" ? nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null })) : []}
+                        cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente"), incidencia: notePresentation.kind === "cancelados" ? row.incidencia : null }))}
+                        nota={notePresentation.kind === "cancelados" ? null : notePresentation.nota}
+                        tipoClientes={notePresentation.kind === "cola" ? "cola" : "reservados"}
                       >
                       <button
                         data-online-booking={hasOnlineBookingDistinction(behavior.distinguirReservasOnline, agendaBlockMembers(session, sessions)) || undefined}
@@ -304,7 +308,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                           hasOnlineBookingDistinction(behavior.distinguirReservasOnline, agendaBlockMembers(session, sessions)) && "agenda-online-booking",
                         )}
                         style={{ top, height, left: `calc(${col * w}% + 1px)`, width: `calc(${w}% - 2px)`, backgroundColor: fill ?? undefined }}
-                        title={`${session.hora_inicio.slice(0, 5)} ${abrev ? `${abrev} · ` : ""}(${places.label}) ${name}`}
+                        title={`${session.hora_inicio.slice(0, 5)} ${abrev ? `${abrev} · ` : ""}(${places.label}) ${name}${notePresentation.nota && nombres.length ? ` · ${notePresentation.nota}` : ""}`}
                       >
                         {cancelados > 0 && <span aria-label={`${cancelados} cancelaciones`} title={`Cancelados: ${cancelados}`} className={cn("absolute right-1 bottom-0.5 rounded-sm bg-state-cancelada px-1 font-semibold text-state-cancelada-fg shadow-sm", colorCercaDeRojo(fill ?? (blockColor === "cancelada" ? estadoColorOf(colores, "cancelada") : null)) && "ring-1 ring-background")}>{cancelados}</span>}
                         {enCola > 0 && <span aria-label={`${enCola} en cola`} className={cn("absolute bottom-0.5 rounded-sm bg-state-cola px-1 font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-6" : "right-1")}>{enCola}</span>}
@@ -317,6 +321,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                           </div>
                         )}
                         {trainer && height > 34 && <div className="truncate opacity-90">{trainer.iniciales}</div>}
+                        {notePresentation.nota && height > 42 && <div className="truncate italic opacity-90">{notePresentation.nota}</div>}
 
                       </button>
                       </SessionSummaryHover>

@@ -1,7 +1,8 @@
+import { agendaPresentationMembers, agendaQueuePresentationMembers } from "@/lib/agenda-presentation-members";
 import { blockAllTrial } from "@/lib/session-trial";
 import { sessionCancelledBadgeCount } from "@/lib/session-cancelled-count";
 import { reservedSessionPlaces } from "@/lib/session-places";
-import { sessionNotePresentation } from "@/lib/session-note-presentation";
+import { sessionProtagonistPresentation } from "@/lib/session-note-presentation";
 import { markUnregistered } from "@/lib/unregistered-client";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
 import { useMemo, useState } from "react";
@@ -13,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors";
 import { useCenterConfig, getDayScheduleFor } from "@/lib/center-schedule";
 import { useServicios } from "@/lib/servicios";
-import { abreviaturaServicio, sessionLabelClients, sessionMainLabel } from "@/lib/session-label";
+import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
 import { useBehaviorConfig } from "@/lib/behavior-config";
 import { hasOnlineBookingDistinction, normalizeQueueKey, sessionQueueKey } from "./online-booking";
 import { agendaBlockMembers, useOnlineAgendaVisibility } from "./use-online-bookings";
@@ -74,7 +75,7 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
   const { data: colaMes = [] } = useQuery({
     queryKey: ["reserva-cola-range", from, to],
     queryFn: async () => {
-      const { data, error } = await supabase.from("reserva_cola").select("clave").gte("fecha", from).lte("fecha", to).in("estado", ["en_cola", "ofrecida"]);
+      const { data, error } = await supabase.from("reserva_cola").select("id,client_id,clave").gte("fecha", from).lte("fecha", to).in("estado", ["en_cola", "ofrecida"]);
       if (error) throw error;
       return data ?? [];
     },
@@ -196,8 +197,12 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                       (s as any).servicio_slug ??
                       (isGroup ? servicioGrupoSlug : "") ??
                       "";
-                    const notePresentation = sessionNotePresentation(agendaBlockMembers(s, sessions));
-                    const nombresConPrueba: HoverName[] = sessionLabelClients(agendaBlockMembers(s, sessions))
+                    const colaKey = sessionQueueKey(s);
+                    const enCola = colaKey ? colaCounts.get(colaKey) ?? 0 : 0;
+                    const presentationMembers = agendaQueuePresentationMembers(s, agendaPresentationMembers(s, sessions),
+                      colaMes.filter((entry) => colaKey !== null && normalizeQueueKey(entry.clave) === colaKey));
+                    const notePresentation = sessionProtagonistPresentation(presentationMembers, enCola);
+                    const nombresConPrueba: HoverName[] = notePresentation.protagonists
                       .map((m) => ({ nombre: m.client_id ? clientMap.get(m.client_id)?.nombre ?? "?" : markUnregistered(m.titulo ?? "?"), prueba: m.tipo === "prueba", clientId: m.client_id }));
                     const nombres = nombresConPrueba.map((n) => n.nombre);
                     const ocupados = reservedSessionPlaces(agendaBlockMembers(s, sessions));
@@ -208,9 +213,8 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                     const notaComoNombre = nombres.length === 0 && !!notePresentation.nota?.trim();
                     const abrev = mostrarAbrev ? (servicioAbrevMap.get(slug) ?? "") : "";
                     const todoPrueba = blockAllTrial(agendaBlockMembers(s, sessions));
-                    const colaKey = sessionQueueKey(s);
-                    const cancelados = sessionCancelledBadgeCount(agendaBlockMembers(s, sessions), colaKey ? colaCounts.get(colaKey) ?? 0 : 0);
-                    const colorBloque = s.estado === "cancelada" ? "cancelada" : todoPrueba ? "prueba" : s.estado;
+                    const cancelados = sessionCancelledBadgeCount(presentationMembers, enCola);
+                    const colorBloque = notePresentation.kind === "cancelados" ? "cancelada" : notePresentation.kind === "cola" ? "reservada" : todoPrueba ? "prueba" : s.estado;
                     const fill = sessionFillColor(colores, { ...(s as any), servicio_slug: slug }, colorBloque);
                     return (
                       <SessionSummaryHover
@@ -221,9 +225,10 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                         horario={`${s.hora_inicio.slice(0, 5)} – ${s.hora_fin.slice(0, 5)}`}
                         plazas={`${ocupados}/${plazas}`}
                         entrenador={s.trainer_id ? trainers.find((t) => t.id === s.trainer_id)?.nombre ?? null : null}
-                        nombres={notePresentation.active.some((row) => row.client_id || row.titulo?.trim()) ? nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null })) : []}
-                        cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente") }))}
-                        nota={notePresentation.nota}
+                        nombres={notePresentation.kind !== "cancelados" ? nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null })) : []}
+                        cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente"), incidencia: notePresentation.kind === "cancelados" ? row.incidencia : null }))}
+                        nota={notePresentation.kind === "cancelados" ? null : notePresentation.nota}
+                        tipoClientes={notePresentation.kind === "cola" ? "cola" : "reservados"}
                         tailTop="top-0"
                       >
                       <button
@@ -232,16 +237,17 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                         className={cn(
                           "relative overflow-hidden truncate rounded px-1 text-left text-[10px] leading-tight",
                           cancelados > 0 && "pr-5",
-                          fill ? "text-white" : isGroup && colorBloque !== "prueba" ? "bg-state-grupo text-state-grupo-fg" : ESTADO_BG[colorBloque],
+                          fill ? "text-white" : isGroup && colorBloque !== "prueba" && colorBloque !== "cancelada" ? "bg-state-grupo text-state-grupo-fg" : ESTADO_BG[colorBloque],
                           hasOnlineBookingDistinction(behavior.distinguirReservasOnline, agendaBlockMembers(s, sessions)) && "agenda-online-booking",
                         )}
                         style={{ backgroundColor: fill ?? undefined }}
-                        title={`${s.hora_inicio.slice(0, 5)} ${abrev ? `${abrev} · ` : ""}(${ocupados}/${plazas}) ${name}`}
+                        title={`${s.hora_inicio.slice(0, 5)} ${abrev ? `${abrev} · ` : ""}(${ocupados}/${plazas}) ${name}${notePresentation.nota && nombres.length ? ` · ${notePresentation.nota}` : ""}`}
                       >
                         {s.hora_inicio.slice(0, 5)}{" "}
                         {abrev && <span className="font-semibold">{abrev}</span>}
                         {abrev && " · "}
                         {notaComoNombre ? name : name.toUpperCase()} ({ocupados}/{plazas})
+                        {notePresentation.nota && nombres.length > 0 && <span className="italic opacity-90"> · {notePresentation.nota}</span>}
                         {cancelados > 0 && <span aria-label={`${cancelados} cancelaciones`} title={`Cancelados: ${cancelados}`} className={cn("absolute right-1 bottom-0 rounded-sm bg-state-cancelada px-1 text-[9px] font-semibold text-state-cancelada-fg shadow-sm", colorCercaDeRojo(fill ?? (colorBloque === "cancelada" ? estadoColorOf(colores, "cancelada") : null)) && "ring-1 ring-background")}>{cancelados}</span>}
                       </button>
                       </SessionSummaryHover>

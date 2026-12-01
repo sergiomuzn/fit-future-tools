@@ -4,6 +4,8 @@ type NoteRow = {
   client_id?: string | null;
   titulo?: string | null;
   incidencia?: string | null;
+  booking_tipo?: string | null;
+  __cola?: boolean;
 };
 
 /** Cancellation incidences never initialize a shared reservation note. */
@@ -16,4 +18,17 @@ export function sessionNotePresentation<T extends NoteRow>(rows: readonly T[]) {
   const active = rows.filter((row) => row.estado !== "cancelada");
   const cancelled = rows.filter((row) => row.estado === "cancelada");
   return { active, cancelled, nota: active.find((row) => row.incidencia?.trim())?.incidencia ?? null };
+}
+
+/** Display-only priority; never use this to initialize or persist shared editor notes. */
+export function sessionProtagonistPresentation<T extends NoteRow>(rows: readonly T[], queueCount = 0) {
+  const partition = sessionNotePresentation(rows);
+  const named = (row: T) => !!(row.client_id || row.titulo?.trim());
+  const queued = (row: T) => row.booking_tipo === "cola" || !!row.__cola;
+  const reserved = partition.active.filter((row) => named(row) && !queued(row));
+  const queue = partition.active.filter((row) => named(row) && queued(row));
+  const protagonists = reserved.length ? reserved : queue.length || queueCount > 0 ? queue : partition.cancelled.filter(named);
+  const kind = reserved.length ? "reservados" : queue.length || queueCount > 0 ? "cola" : protagonists.length ? "cancelados" : "vacia";
+  const notes = (kind === "vacia" ? partition.active : protagonists).flatMap((row) => row.incidencia?.trim() ? [row.incidencia.trim()] : []);
+  return { ...partition, protagonists, kind, nota: [...new Set(notes)].join("\n") || null };
 }

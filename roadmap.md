@@ -1,5 +1,8 @@
 # Tareas
 
+- [x] Mostrar notas e incidencias de los protagonistas en orden Reservados → Cola → Cancelados, en Agenda y bocadillos; incidencias de ambos cancelados verificadas en día, semana y mes, sin copiar notas ni modificar datos.
+- [x] Recuperar las cancelaciones vinculadas a reservas sustitutas para el indicador; Ilenia/Ana del 01/12/26 a las 19:00 verificada en día y semana, indicador 1 e incidencia oculta. 46 pruebas correctas, sin modificar reservas reales.
+
 - [x] Mostrar nombres de clientes cancelados, nunca sus incidencias, cuando no quedan reservas; priorizar nombres reservados al añadirse otro cliente. Sesión real del 05/12/26 a las 10:30 verificada en día, semana, mes y bocadillo sin modificar datos; 28 pruebas correctas.
 
 - [x] Mostrar el icono de cancelación únicamente cuando también hay clientes reservados o en cola; aplicado en día, semana y mes, 14 pruebas correctas y Paloma comprobada sin modificar datos.
