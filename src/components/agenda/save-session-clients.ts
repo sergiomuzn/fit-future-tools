@@ -7,6 +7,7 @@ import { isSelfBooking, sessionQueueKey } from "./online-booking";
 import { validCancellationReason } from "@/lib/centre-cancellation";
 import type { HuecoPanelDraft } from "./hueco-panel";
 import type { QueryClient } from "@tanstack/react-query";
+import { reservedSessionPlaces } from "@/lib/session-places";
 
 /** Called only by Save: edit-time actions never write rows or emit notices. */
 export async function saveSessionClients(qc: QueryClient, rows: Session[], draft: HuecoPanelDraft, base: Session) {
@@ -37,9 +38,9 @@ export async function saveSessionClients(qc: QueryClient, rows: Session[], draft
   }
   const newCancellations = draft.cancelledClients.filter((c) => !c.sessionId);
   for (const original of changes.removed) {
-    const others = next.filter((r) => r.id !== original.id && r.client_id && r.estado !== "cancelada" && !draft.removedSessionIds.includes(r.id));
+    const others = next.filter((r) => r.id !== original.id && !draft.removedSessionIds.includes(r.id));
     const keepsCancellation = next.some((r) => r.estado === "cancelada") || newCancellations.length > 0;
-    const action = clientRemovalAction(!!base.slot_instance_id, others.length, keepsCancellation);
+    const action = clientRemovalAction(!!base.slot_instance_id, reservedSessionPlaces(others), keepsCancellation);
     if (isSelfBooking(original)) {
       await notificarReservasCanceladas({ data: { sessionIds: [original.id], motivo: draft.removalReasons?.[original.id] } });
     }

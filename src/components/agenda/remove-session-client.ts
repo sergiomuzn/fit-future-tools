@@ -7,6 +7,7 @@ export function clientRemovalAction(propagated: boolean, otherActiveClients: num
 /** Removing an assignment does not change estado or any session configuration. */
 export const EMPTY_SESSION_CLIENT = {
   client_id: null,
+  titulo: null,
   booked_by_user_id: null,
   booking_tipo: null,
   por_confirmar: false,
