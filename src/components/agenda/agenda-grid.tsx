@@ -1,4 +1,5 @@
 import { markUnregistered } from "@/lib/unregistered-client";
+import { sessionCancelledClientCount } from "@/lib/session-cancelled-count";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useBehaviorConfig } from "@/lib/behavior-config";
 import { useCenterConfig } from "@/lib/center-schedule";
-import { sessionFillColor, colorCercaDeRojo } from "@/lib/colors";
+import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors";
 import { useServicios } from "@/lib/servicios";
 import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
 import {
@@ -1483,6 +1484,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               const multiPlaza = plazas > 1;
               const renovarSufijo = (_clientId: string | null | undefined) => "";
               const summary = sessionBlockSummary(agendaBlockMembers(session, sessions), behavior.graciaAutoRealizadaMin);
+              const cancelados = sessionCancelledClientCount(agendaBlockMembers(session, sessions));
               const todoPrueba = blockAllTrial(agendaBlockMembers(session, sessions));
               const estadoForColor = summary.estado === "cancelada" ? "cancelada" : todoPrueba
                 ? "prueba"
@@ -1600,8 +1602,8 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
                     }}
                     onClick={isUltraCompact ? undefined : (e) => e.stopPropagation()}
                   />
-                  {summary.cancelled.length > 0 && summary.active.length > 0 && <span aria-label={`${summary.cancelled.length} cancelaciones`} className={cn("absolute right-1 bottom-0.5 z-10 rounded-sm bg-state-cancelada px-1 text-[10px] font-semibold text-state-cancelada-fg shadow-sm", colorCercaDeRojo(fill) && "ring-1 ring-background")}>{summary.cancelled.length}</span>}
-                  {enCola > 0 && <span aria-label={`${enCola} en cola`} className={cn("absolute bottom-0.5 z-10 rounded-sm bg-state-cola px-1 text-[10px] font-semibold text-state-cola-fg shadow-sm", summary.cancelled.length > 0 && summary.active.length > 0 ? "right-7" : "right-1")}>{enCola}</span>}
+                  {cancelados > 0 && <span aria-label={`${cancelados} cancelaciones`} title={`Cancelados: ${cancelados}`} className={cn("absolute right-1 bottom-0.5 z-10 rounded-sm bg-state-cancelada px-1 text-[10px] font-semibold text-state-cancelada-fg shadow-sm", colorCercaDeRojo(fill ?? (estadoForColor === "cancelada" ? estadoColorOf(colores, "cancelada") : null)) && "ring-1 ring-background")}>{cancelados}</span>}
+                  {enCola > 0 && <span aria-label={`${enCola} en cola`} className={cn("absolute bottom-0.5 z-10 rounded-sm bg-state-cola px-1 text-[10px] font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-7" : "right-1")}>{enCola}</span>}
                   {isCompact ? (
                     <div className={cn("flex items-center h-full", isUltraCompact ? "gap-1" : "gap-1.5")}>
                       <div className={cn("shrink-0 font-semibold leading-none", isUltraCompact ? "text-[9px]" : "text-[11px]")}>

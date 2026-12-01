@@ -1,4 +1,5 @@
 import { blockAllTrial } from "@/lib/session-trial";
+import { sessionCancelledClientCount } from "@/lib/session-cancelled-count";
 import { markUnregistered } from "@/lib/unregistered-client";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
 import { sessionBlockKey, sessionBlockSummary } from "@/lib/session-state";
@@ -10,7 +11,7 @@ import { HOUR_START, HOUR_END, SLOT_MIN, SLOT_PX, TOTAL_PX, timeToMin, formatDat
 import { SessionDialog } from "./session-dialog";
 import { cn } from "@/lib/utils";
 import { useCenterConfig } from "@/lib/center-schedule";
-import { sessionFillColor, colorCercaDeRojo } from "@/lib/colors";
+import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors";
 import { useServicios } from "@/lib/servicios";
 import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
 import { useBehaviorConfig } from "@/lib/behavior-config";
@@ -277,6 +278,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                     const notaComoNombre = nombres.length === 0 && !!session.incidencia?.trim();
                     const abrev = mostrarAbrev ? (servicioAbrevMap.get(slug) ?? "") : "";
                     const summary = sessionBlockSummary(agendaBlockMembers(session, sessions), behavior.graciaAutoRealizadaMin);
+                    const cancelados = sessionCancelledClientCount(agendaBlockMembers(session, sessions));
                     const todoPrueba = blockAllTrial(agendaBlockMembers(session, sessions));
                     const blockColor = summary.estado === "cancelada" ? "cancelada" : todoPrueba ? "prueba" : summary.estado;
                     const fill = sessionFillColor(colores, { ...(session as any), servicio_slug: slug }, blockColor);
@@ -305,8 +307,8 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                         style={{ top, height, left: `calc(${col * w}% + 1px)`, width: `calc(${w}% - 2px)`, backgroundColor: fill ?? undefined }}
                         title={`${session.hora_inicio.slice(0, 5)} ${abrev ? `${abrev} · ` : ""}(${places.label}) ${name}`}
                       >
-                        {summary.active.length > 0 && summary.cancelled.length > 0 && <span aria-label={`${summary.cancelled.length} cancelaciones`} className={cn("absolute right-1 bottom-0.5 rounded-sm bg-state-cancelada px-1 font-semibold text-state-cancelada-fg shadow-sm", colorCercaDeRojo(fill) && "ring-1 ring-background")}>{summary.cancelled.length}</span>}
-                        {enCola > 0 && <span aria-label={`${enCola} en cola`} className={cn("absolute bottom-0.5 rounded-sm bg-state-cola px-1 font-semibold text-state-cola-fg shadow-sm", summary.active.length > 0 && summary.cancelled.length > 0 ? "right-6" : "right-1")}>{enCola}</span>}
+                        {cancelados > 0 && <span aria-label={`${cancelados} cancelaciones`} title={`Cancelados: ${cancelados}`} className={cn("absolute right-1 bottom-0.5 rounded-sm bg-state-cancelada px-1 font-semibold text-state-cancelada-fg shadow-sm", colorCercaDeRojo(fill ?? (blockColor === "cancelada" ? estadoColorOf(colores, "cancelada") : null)) && "ring-1 ring-background")}>{cancelados}</span>}
+                        {enCola > 0 && <span aria-label={`${enCola} en cola`} className={cn("absolute bottom-0.5 rounded-sm bg-state-cola px-1 font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-6" : "right-1")}>{enCola}</span>}
                         <div className="font-semibold">{session.hora_inicio.slice(0, 5)}</div>
                         {height > 22 && (
                           <div className="flex items-center gap-1 min-w-0">

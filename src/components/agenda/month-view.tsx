@@ -1,4 +1,5 @@
 import { blockAllTrial } from "@/lib/session-trial";
+import { sessionCancelledClientCount } from "@/lib/session-cancelled-count";
 import { markUnregistered } from "@/lib/unregistered-client";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
 import { useMemo, useState } from "react";
@@ -7,7 +8,7 @@ import { supabase, type Session, type Trainer, type Client, colorEstadoFor, ESTA
 import { formatDateISO } from "./types";
 import { SessionDialog } from "./session-dialog";
 import { cn } from "@/lib/utils";
-import { sessionFillColor } from "@/lib/colors";
+import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors";
 import { useCenterConfig, getDayScheduleFor } from "@/lib/center-schedule";
 import { useServicios } from "@/lib/servicios";
 import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
@@ -191,6 +192,7 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                     const notaComoNombre = nombres.length === 0 && !!s.incidencia?.trim();
                     const abrev = mostrarAbrev ? (servicioAbrevMap.get(slug) ?? "") : "";
                     const todoPrueba = blockAllTrial(agendaBlockMembers(s, sessions));
+                    const cancelados = sessionCancelledClientCount(agendaBlockMembers(s, sessions));
                     const colorBloque = s.estado === "cancelada" ? "cancelada" : todoPrueba ? "prueba" : s.estado;
                     const fill = sessionFillColor(colores, { ...(s as any), servicio_slug: slug }, colorBloque);
                     return (
@@ -211,6 +213,7 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                         onClick={() => { setDialogSession(s); setDialogOpen(true); }}
                         className={cn(
                           "relative overflow-hidden truncate rounded px-1 text-left text-[10px] leading-tight",
+                          cancelados > 0 && "pr-5",
                           fill ? "text-white" : isGroup && colorBloque !== "prueba" ? "bg-state-grupo text-state-grupo-fg" : ESTADO_BG[colorBloque],
                           hasOnlineBookingDistinction(behavior.distinguirReservasOnline, agendaBlockMembers(s, sessions)) && "agenda-online-booking",
                         )}
@@ -221,7 +224,7 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                         {abrev && <span className="font-semibold">{abrev}</span>}
                         {abrev && " · "}
                         {notaComoNombre ? name : name.toUpperCase()} ({ocupados}/{plazas})
-
+                        {cancelados > 0 && <span aria-label={`${cancelados} cancelaciones`} title={`Cancelados: ${cancelados}`} className={cn("absolute right-1 bottom-0 rounded-sm bg-state-cancelada px-1 text-[9px] font-semibold text-state-cancelada-fg shadow-sm", colorCercaDeRojo(fill ?? (colorBloque === "cancelada" ? estadoColorOf(colores, "cancelada") : null)) && "ring-1 ring-background")}>{cancelados}</span>}
                       </button>
                       </SessionSummaryHover>
                     );
