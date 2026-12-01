@@ -1,5 +1,5 @@
 import { blockAllTrial } from "@/lib/session-trial";
-import { sessionCancelledClientCount } from "@/lib/session-cancelled-count";
+import { sessionCancelledBadgeCount } from "@/lib/session-cancelled-count";
 import { sessionNotePresentation } from "@/lib/session-note-presentation";
 import { markUnregistered } from "@/lib/unregistered-client";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
@@ -14,7 +14,7 @@ import { useCenterConfig, getDayScheduleFor } from "@/lib/center-schedule";
 import { useServicios } from "@/lib/servicios";
 import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
 import { useBehaviorConfig } from "@/lib/behavior-config";
-import { hasOnlineBookingDistinction } from "./online-booking";
+import { hasOnlineBookingDistinction, normalizeQueueKey, sessionQueueKey } from "./online-booking";
 import { agendaBlockMembers, useOnlineAgendaVisibility } from "./use-online-bookings";
 
 interface Props {
@@ -70,6 +70,23 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
     },
   });
   const clientMap = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
+  const { data: colaMes = [] } = useQuery({
+    queryKey: ["reserva-cola-range", from, to],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("reserva_cola").select("clave").gte("fecha", from).lte("fecha", to).in("estado", ["en_cola", "ofrecida"]);
+      if (error) throw error;
+      return data ?? [];
+    },
+    refetchInterval: 1000,
+  });
+  const colaCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of colaMes) {
+      const key = normalizeQueueKey(row.clave);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [colaMes]);
   const { data: servicios = [] } = useServicios();
   const servicioCapMap = useMemo(
     () => new Map(servicios.map((s) => [s.slug, Math.max(1, s.capacidad_default ?? 1)])),
@@ -193,7 +210,8 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                     const notaComoNombre = nombres.length === 0 && !!s.incidencia?.trim();
                     const abrev = mostrarAbrev ? (servicioAbrevMap.get(slug) ?? "") : "";
                     const todoPrueba = blockAllTrial(agendaBlockMembers(s, sessions));
-                    const cancelados = sessionCancelledClientCount(agendaBlockMembers(s, sessions));
+                    const colaKey = sessionQueueKey(s);
+                    const cancelados = sessionCancelledBadgeCount(agendaBlockMembers(s, sessions), colaKey ? colaCounts.get(colaKey) ?? 0 : 0);
                     const notePresentation = sessionNotePresentation(agendaBlockMembers(s, sessions));
                     const colorBloque = s.estado === "cancelada" ? "cancelada" : todoPrueba ? "prueba" : s.estado;
                     const fill = sessionFillColor(colores, { ...(s as any), servicio_slug: slug }, colorBloque);

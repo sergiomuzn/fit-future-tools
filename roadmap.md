@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Mostrar el icono de cancelación únicamente cuando también hay clientes reservados o en cola; aplicado en día, semana y mes, 14 pruebas correctas y Paloma comprobada sin modificar datos.
+
 - [x] Separar incidencias de clientes cancelados de las notas de Reservados y del bocadillo; caso real del 27/11/26 a las 16:45 verificado sin modificar datos.
 
 - [x] Añadir franjas por cliente para Prueba, Caducado y Renovar en menús y bocadillos, con explicación al mantener el cursor; 17 pruebas correctas y renovación/caducidad comprobadas con clientes reales, prueba verificada en borrador sin guardar reservas.

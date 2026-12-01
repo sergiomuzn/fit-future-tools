@@ -1,5 +1,5 @@
 import { blockAllTrial } from "@/lib/session-trial";
-import { sessionCancelledClientCount } from "@/lib/session-cancelled-count";
+import { sessionCancelledBadgeCount } from "@/lib/session-cancelled-count";
 import { sessionNotePresentation } from "@/lib/session-note-presentation";
 import { markUnregistered } from "@/lib/unregistered-client";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
@@ -279,13 +279,13 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                     const notaComoNombre = nombres.length === 0 && !!session.incidencia?.trim();
                     const abrev = mostrarAbrev ? (servicioAbrevMap.get(slug) ?? "") : "";
                     const summary = sessionBlockSummary(agendaBlockMembers(session, sessions), behavior.graciaAutoRealizadaMin);
-                    const cancelados = sessionCancelledClientCount(agendaBlockMembers(session, sessions));
                     const notePresentation = sessionNotePresentation(agendaBlockMembers(session, sessions));
                     const todoPrueba = blockAllTrial(agendaBlockMembers(session, sessions));
                     const blockColor = summary.estado === "cancelada" ? "cancelada" : todoPrueba ? "prueba" : summary.estado;
                     const fill = sessionFillColor(colores, { ...(session as any), servicio_slug: slug }, blockColor);
                     const colaKey = sessionQueueKey(session);
                     const enCola = colaKey ? colaCounts.get(colaKey) ?? 0 : 0;
+                    const cancelados = sessionCancelledBadgeCount(agendaBlockMembers(session, sessions), enCola);
                     return (
                       <SessionSummaryHover
                         key={session.id}

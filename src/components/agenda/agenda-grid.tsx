@@ -1,5 +1,5 @@
 import { markUnregistered } from "@/lib/unregistered-client";
-import { sessionCancelledClientCount } from "@/lib/session-cancelled-count";
+import { sessionCancelledBadgeCount } from "@/lib/session-cancelled-count";
 import { sessionNotePresentation, sessionSharedNote } from "@/lib/session-note-presentation";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1485,7 +1485,6 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               const multiPlaza = plazas > 1;
               const renovarSufijo = (_clientId: string | null | undefined) => "";
               const summary = sessionBlockSummary(agendaBlockMembers(session, sessions), behavior.graciaAutoRealizadaMin);
-              const cancelados = sessionCancelledClientCount(agendaBlockMembers(session, sessions));
               const notePresentation = sessionNotePresentation(agendaBlockMembers(session, sessions));
               const todoPrueba = blockAllTrial(agendaBlockMembers(session, sessions));
               const estadoForColor = summary.estado === "cancelada" ? "cancelada" : todoPrueba
@@ -1527,6 +1526,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               const fill = sessionFillColor(colores, { ...(session as any), servicio_slug: servicioSlug }, estadoForColor);
               const colaKey = sessionQueueKey(session);
               const enCola = colaKey ? colaCounts.get(colaKey) ?? 0 : 0;
+              const cancelados = sessionCancelledBadgeCount(agendaBlockMembers(session, sessions), enCola);
               const blockBookings = session.slot_instance_id
                 ? sessions.filter((row) => row.slot_instance_id === session.slot_instance_id)
                 : members ?? [session];
