@@ -296,7 +296,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                         plazas={places.label}
                         entrenador={trainerMap.get(session.trainer_id ?? "")?.nombre ?? null}
                         nombres={notePresentation.active.length ? nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null })) : []}
-                        cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente"), incidencia: row.incidencia }))}
+                        cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente") }))}
                         nota={notePresentation.nota}
                       >
                       <button

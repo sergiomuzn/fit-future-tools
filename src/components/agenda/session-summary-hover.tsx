@@ -18,7 +18,7 @@ interface Props {
   plazas: string;
   entrenador?: string | null;
   nombres: Array<string | HoverName>;
-  cancelados?: Array<{ nombre: string; incidencia: string | null }>;
+  cancelados?: Array<{ nombre: string }>;
   nota?: string | null;
   /** Vertical position of the tail; short rows (month view) need it higher. */
   tailTop?: string;
@@ -93,7 +93,8 @@ export function SessionSummaryHover({ children, servicio, servicioSlug, color, h
         </div>}
         {cancelados.length > 0 && <div className="border-t px-3.5 py-2.5">
           <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-state-cancelada"><Users className="h-3 w-3" /> Cancelados</div>
-          <ul className="space-y-1.5">{cancelados.map((cliente, i) => <li key={i} className="rounded-md bg-muted/50 px-2 py-1 text-xs"><span className="font-medium">{formatNameTitle(stripUnregistered(cliente.nombre))}</span>{cliente.incidencia?.trim() && <p className="mt-1 whitespace-pre-wrap break-words"><span className="font-medium text-muted-foreground">Incidencia: </span>{cliente.incidencia}</p>}</li>)}</ul>
+          {/* The summary only states who cancelled; the incidence stays in the session menu. */}
+          <ul className="space-y-1">{cancelados.map((cliente, i) => <li key={i} className="truncate rounded-md bg-muted/50 px-2 py-1 text-xs font-medium">{formatNameTitle(stripUnregistered(cliente.nombre))}</li>)}</ul>
         </div>}
         {notaTxt && (
           <div className="border-t px-3.5 py-2.5">

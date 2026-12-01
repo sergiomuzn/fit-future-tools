@@ -1541,7 +1541,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
                   plazas={groupCountLabel}
                   entrenador={session.trainer_id ? trainers.find((t) => t.id === session.trainer_id)?.nombre ?? null : null}
                   nombres={notePresentation.active.length ? nombresConPrueba : []}
-                  cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente"), incidencia: row.incidencia }))}
+                  cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente") }))}
                   nota={notePresentation.nota}
                 >
                 <div

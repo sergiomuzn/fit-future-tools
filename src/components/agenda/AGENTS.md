@@ -1,4 +1,5 @@
 - Keep propagation weeks as a nullable local draft, deriving untouched values from the loaded configuration and clearing drafts between openings, so asynchronous defaults cannot overwrite saved settings.
 - Share client status stripes across session editors and hover summaries through the presentation-only SessionClientStripe component using service-specific balance rules and existing bono query keys; indicators must never mutate accounting.
 - Control session hover summaries centrally and dismiss them on captured scroll/wheel events while open, so moving Agenda content cannot leave a stale bubble under a stationary pointer.
+- Keep hover summaries summarized: list cancelled clients by name only, never their cancellation incidence, while the session note still appears; incidences stay in the session menu and editor.
 - Use sessionCancelledBadgeCount on exact block members and queue identity: show cancellation counts only alongside reserved/queue clients; cancelled-only blocks need no badge. Keep accounting unchanged.
