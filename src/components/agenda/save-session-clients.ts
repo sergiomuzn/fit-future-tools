@@ -10,6 +10,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { reservedSessionPlaces } from "@/lib/session-places";
 import { newCancellationIncidence } from "@/lib/reserved-session-note";
 import { saveReservedSessionNote } from "./save-reserved-session-note";
+import { sessionReplacementId } from "@/lib/session-replacement";
 
 /** Called only by Save: edit-time actions never write rows or emit notices. */
 export async function saveSessionClients(qc: QueryClient, rows: Session[], draft: HuecoPanelDraft, base: Session) {
@@ -81,7 +82,7 @@ export async function saveSessionClients(qc: QueryClient, rows: Session[], draft
       no_contabilizar: cancellation?.noContabilizar ?? false, tipo: !cancellation && clientId && draft.pruebaClientIds.includes(clientId) ? "prueba" : null,
       incidencia: cancellation ? newCancellationIncidence(cancellation.incidencia) : draft.notas || null, plazas: draft.plazas, booking_tipo: "centro",
       slot_instance_id: base.slot_instance_id ?? null, recurrencia_id: rec, ocupacion: grouped ? 2 : base.ocupacion,
-      reemplaza_session_id: !base.slot_instance_id ? next.find((r) => r.estado === "cancelada")?.id ?? null : null,
+      reemplaza_session_id: sessionReplacementId(base, next, empty),
     };
     const { data, error } = empty
       ? await supabase.from("sessions").update(payload as any).eq("id", empty.id).select("*").single()

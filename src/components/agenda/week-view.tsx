@@ -301,7 +301,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                       >
                       <button
                         data-online-booking={hasOnlineBookingDistinction(behavior.distinguirReservasOnline, agendaBlockMembers(session, sessions)) || undefined}
-                        onClick={() => { setDialogSession(session); setDialogOpen(true); }}
+                        onClick={() => { setDialogSession(sessions.find((row) => row.id === session.id) ?? session); setDialogOpen(true); }}
                         className={cn(
                           "absolute overflow-hidden rounded px-1 text-left text-[10px] leading-tight shadow-sm border border-black/5",
                           fill ? "text-white" : isGroup && blockColor !== "cancelada" && blockColor !== "prueba" ? "bg-state-grupo text-state-grupo-fg" : ESTADO_BG[blockColor],

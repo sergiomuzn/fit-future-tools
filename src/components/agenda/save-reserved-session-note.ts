@@ -1,6 +1,7 @@
 import { supabase, type Session } from "@/lib/db";
 import { needsReservedNoteRow } from "@/lib/reserved-session-note";
 import { commitAgendaRows } from "@/lib/agenda-session-cache";
+import { sessionReplacementId } from "@/lib/session-replacement";
 import type { QueryClient } from "@tanstack/react-query";
 
 /** Save-only note carrier: preserve cancelled rows and their individual incidences. */
@@ -14,7 +15,7 @@ export async function saveReservedSessionNote(qc: QueryClient, rows: Session[], 
     booking_tipo: "centro", ocupacion: base.ocupacion,
     recurrencia_id: base.recurrencia_id, slot_instance_id: base.slot_instance_id,
     group_id: base.group_id, plazas: base.plazas,
-    reemplaza_session_id: base.slot_instance_id ? null : rows.find((row) => row.estado === "cancelada")?.id ?? null,
+    reemplaza_session_id: sessionReplacementId(base, rows),
   }).select("*").single();
   if (error) throw error;
   const created = data as Session;

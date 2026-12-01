@@ -1,5 +1,8 @@
 # Tareas
 
+- [x] Corregir la pérdida del vínculo al añadir un cliente a una nota de Reservados sobre una cancelación; guardado y reapertura con cliente temporal registrado verificados en día, semana y mes, sin modificar sesiones reales ya realizadas; 84 pruebas correctas.
+- [x] Revisar la misma identidad en notas, menús, bocadillos, reservas online por hueco/grupo, cola, repeticiones, propagación, avisos, barrido automático y funciones de contabilidad: solo los dos editores perdían la identidad; resto revisado sin cambios.
+
 - [x] Guardar las notas de Reservados aparte de las incidencias de cancelación, también sin clientes reservados; corregidos ambos menús, altas nuevas y cancelaciones en borrador, sin cambiar incidencias ya guardadas.
 - [x] Mostrar la nota vacía de clientes con color de servicio y contador de cancelados; guardado, reapertura, edición semanal y cierre sin guardar verificados con una sesión temporal eliminada, sin tocar la cancelación de Marta.
 

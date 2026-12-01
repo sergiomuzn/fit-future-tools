@@ -30,6 +30,25 @@ export function agendaPresentationMembers<T extends AgendaRow>(session: T, rows:
   return result;
 }
 
+/** Editors follow explicit links in either direction, including an empty note carrier. */
+export function sessionEditorMembers<T extends AgendaRow>(session: T, rows: readonly T[]): T[] {
+  const result = agendaPresentationMembers(session, rows);
+  const seen = new Set(result.map((row) => row.id));
+  for (let i = 0; i < result.length; i++) {
+    const member = result[i];
+    if (!member) continue;
+    for (const linked of agendaPresentationMembers(member, rows)) {
+      if (!seen.has(linked.id)) { seen.add(linked.id); result.push(linked); }
+    }
+    for (const linked of rows) {
+      if (linked.reemplaza_session_id === member.id && !seen.has(linked.id)) {
+        seen.add(linked.id); result.push(linked);
+      }
+    }
+  }
+  return result;
+}
+
 /** Add waiting clients only to display rows; they never reserve or persist a place. */
 export function agendaQueuePresentationMembers<T extends { id: string }>(session: T, members: readonly T[], queue: readonly { id: string; client_id: string }[]) {
   const seen = new Set(members.map((row) => row.id));

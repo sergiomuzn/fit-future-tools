@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { deepStrictEqual } from "node:assert";
-import { agendaPresentationMembers, agendaQueuePresentationMembers } from "./agenda-presentation-members";
+import { agendaPresentationMembers, agendaQueuePresentationMembers, sessionEditorMembers } from "./agenda-presentation-members";
 import { sessionCancelledBadgeCount } from "./session-cancelled-count";
 import { reservedSessionPlaces } from "./session-places";
 import { sessionProtagonistPresentation } from "./session-note-presentation";
@@ -39,4 +39,12 @@ test("waiting clients lead over cancellation without occupying reserved places",
 test("an offered queue client is not duplicated by waiting presentation rows", () => {
   const offered = { id: "cola-waiting", client_id: "Queue client", estado: "reservada", booking_tipo: "cola" };
   deepStrictEqual(agendaQueuePresentationMembers(offered, [offered], [{ id: "waiting", client_id: "Queue client" }]), [offered]);
+});
+
+test("opening Marta's cancellation finds Sergio or the reserved-note carrier without merging another session", () => {
+  const marta = { id: "marta", estado: "cancelada" };
+  const sergio = { id: "sergio", estado: "reservada", reemplaza_session_id: "marta" };
+  const other = { id: "other", estado: "reservada" };
+  deepStrictEqual(sessionEditorMembers(marta, [marta, sergio, other]).map((row) => row.id), ["marta", "sergio"]);
+  deepStrictEqual(sessionEditorMembers(sergio, [marta, sergio, other]).map((row) => row.id), ["sergio", "marta"]);
 });

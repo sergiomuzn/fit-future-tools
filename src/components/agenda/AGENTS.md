@@ -5,3 +5,5 @@
 - Use sessionCancelledBadgeCount on exact block members and queue identity: show cancellation counts only alongside reserved/queue clients; cancelled-only blocks need no badge. Keep accounting unchanged.
 - Use agendaPresentationMembers for explicitly replaced cancellation history in badges and summaries; keep exact editor/accounting blocks unchanged and never merge unrelated same-time sessions.
 - Save reserved-tab notes on an active empty carrier when only cancellations remain, linked by existing block identity or reemplaza_session_id; never append shared notes to cancellation incidences, and never count carriers as clients or attendance.
+- Preserve replacement identity through sessionReplacementId when reusing note carriers or adding attendees; editor reads follow exact links both ways, never matching unrelated sessions by time.
+- Open editors with the stored attendee row, not an automatic block display state, so a cancellation cannot become a reservation when saved.

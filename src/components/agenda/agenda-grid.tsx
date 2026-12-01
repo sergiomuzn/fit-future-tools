@@ -937,7 +937,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
       toast.success(draft.repeatWeeks ? `Sesión creada (+${draft.repeatWeeks} repeticiones)` : "Sesión creada");
       return true;
     }
-    const blockIdList = blockIds(ps.id);
+    const blockIdList = [...new Set([...blockIds(ps.id), ...agendaPresentationMembers(ps, sessions).map((row) => row.id)])];
     // Lee el estado actual: las cancelaciones hechas en el panel abierto y los
     // clientes que sustituyen a una cancelación pertenecen a esta misma sesión.
     const [{ data: freshBlock }, { data: replacements }] = await Promise.all([
