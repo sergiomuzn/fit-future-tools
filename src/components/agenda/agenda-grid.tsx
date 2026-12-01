@@ -31,7 +31,7 @@ import { useBehaviorConfig } from "@/lib/behavior-config";
 import { useCenterConfig } from "@/lib/center-schedule";
 import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors";
 import { useServicios } from "@/lib/servicios";
-import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
+import { abreviaturaServicio, sessionLabelClients, sessionMainLabel } from "@/lib/session-label";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -1495,12 +1495,8 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               // Same exact block and reserved/available rule as the session panel.
               const groupCountLabel = sessionPlaces(plazas, reservedSessionPlaces(agendaBlockMembers(session, sessions))).label;
               // Clientes de la sesión (grupo, franja compartida o sesión suelta).
-              const memberRows = isGroup ? (members ?? [session]).filter((m) => m.estado !== "cancelada") : null;
-              const nameEntries: { id: string | null | undefined; titulo: string | null; prueba: boolean }[] = memberRows
-                ? memberRows.map((m) => ({ id: m.client_id, titulo: m.titulo ?? null, prueba: m.tipo === "prueba" }))
-                : multiPlaza
-                  ? (slotClientsMap.get(huecoKey) ?? (session.client_id || session.titulo ? [{ id: session.client_id, titulo: session.titulo ?? null, prueba: session.tipo === "prueba" }] : []))
-                  : (session.client_id || session.titulo ? [{ id: session.client_id, titulo: session.titulo ?? null, prueba: session.tipo === "prueba" }] : []);
+              const nameEntries = sessionLabelClients(agendaBlockMembers(session, sessions))
+                .map((m) => ({ id: m.client_id, titulo: m.titulo ?? null, prueba: m.tipo === "prueba" }));
               const nombresConPrueba: HoverName[] = nameEntries
                 .map((e) => ({
                   nombre: e.id
@@ -1514,7 +1510,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               // Regla común: 1 plaza → cliente; 2-3 → nombres; 4+ → "N personas".
               // Sin clientes, la nota de la sesión ocupa el sitio del nombre.
               const displayName =
-                sessionMainLabel(plazas, nombres, widthPct, session.incidencia) ||
+                sessionMainLabel(plazas, nombres, widthPct, notePresentation.nota) ||
                 formatNameUpper(session.titulo ?? client?.nombre ?? "");
               const abrev = mostrarAbrev ? (servicioAbrevMap.get(servicioSlug) ?? "") : "";
 
@@ -1540,7 +1536,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
                   horario={`${session.hora_inicio.slice(0, 5)} – ${session.hora_fin.slice(0, 5)}`}
                   plazas={groupCountLabel}
                   entrenador={session.trainer_id ? trainers.find((t) => t.id === session.trainer_id)?.nombre ?? null : null}
-                  nombres={notePresentation.active.length ? nombresConPrueba : []}
+                  nombres={notePresentation.active.some((row) => row.client_id || row.titulo?.trim()) ? nombresConPrueba : []}
                   cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente") }))}
                   nota={notePresentation.nota}
                 >
@@ -1642,11 +1638,11 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
                         {abrev && <span className="mx-1">·</span>}
                         {`${isCanceladaNC ? (displayName ? `NC · ${displayName}` : "NC") : (displayName || "—")} (${groupCountLabel})`}
                       </div>
-                      {session.incidencia && nombres.length > 0 && (
+                      {notePresentation.nota && nombres.length > 0 && (
                         <div
                           className="text-[10px] opacity-90 italic whitespace-pre-wrap break-words"
                         >
-                          {session.incidencia}
+                          {notePresentation.nota}
                         </div>
                       )}
                     </>

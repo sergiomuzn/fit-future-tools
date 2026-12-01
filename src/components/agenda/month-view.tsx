@@ -1,5 +1,6 @@
 import { blockAllTrial } from "@/lib/session-trial";
 import { sessionCancelledBadgeCount } from "@/lib/session-cancelled-count";
+import { reservedSessionPlaces } from "@/lib/session-places";
 import { sessionNotePresentation } from "@/lib/session-note-presentation";
 import { markUnregistered } from "@/lib/unregistered-client";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors";
 import { useCenterConfig, getDayScheduleFor } from "@/lib/center-schedule";
 import { useServicios } from "@/lib/servicios";
-import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
+import { abreviaturaServicio, sessionLabelClients, sessionMainLabel } from "@/lib/session-label";
 import { useBehaviorConfig } from "@/lib/behavior-config";
 import { hasOnlineBookingDistinction, normalizeQueueKey, sessionQueueKey } from "./online-booking";
 import { agendaBlockMembers, useOnlineAgendaVisibility } from "./use-online-bookings";
@@ -195,24 +196,20 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                       (s as any).servicio_slug ??
                       (isGroup ? servicioGrupoSlug : "") ??
                       "";
-                    const nombresConPrueba: HoverName[] = isGroup
-                      ? (groupNamesMap.get(`${s.fecha}|${s.recurrencia_id}|${s.hora_inicio}|${s.hora_fin}`) ?? [])
-                      : // Only clients of this exact session block; same-time sessions stay independent.
-                        agendaBlockMembers(s, sessions)
-                          .filter((m) => m.estado !== "cancelada" && (m.client_id || m.titulo))
-                          .map((m) => ({ nombre: m.client_id ? clientMap.get(m.client_id as string)?.nombre ?? "?" : markUnregistered(m.titulo ?? "?"), prueba: m.tipo === "prueba", clientId: m.client_id }));
+                    const notePresentation = sessionNotePresentation(agendaBlockMembers(s, sessions));
+                    const nombresConPrueba: HoverName[] = sessionLabelClients(agendaBlockMembers(s, sessions))
+                      .map((m) => ({ nombre: m.client_id ? clientMap.get(m.client_id)?.nombre ?? "?" : markUnregistered(m.titulo ?? "?"), prueba: m.tipo === "prueba", clientId: m.client_id }));
                     const nombres = nombresConPrueba.map((n) => n.nombre);
-                    const ocupados = isGroup ? nombres.length : (s.client_id || s.titulo ? 1 : 0);
+                    const ocupados = reservedSessionPlaces(agendaBlockMembers(s, sessions));
                     const plazas = servicioCapMap.get(slug) ?? (isGroup ? Math.max(2, ocupados) : 1);
                     // Regla común: 1 plaza → cliente; 2-3 → nombres; 4+ → "N personas".
                     // Sin clientes, la nota de la sesión ocupa el sitio del nombre.
-                    const name = sessionMainLabel(plazas, nombres, 100, s.incidencia) || s.titulo || "";
-                    const notaComoNombre = nombres.length === 0 && !!s.incidencia?.trim();
+                    const name = sessionMainLabel(plazas, nombres, 100, notePresentation.nota) || s.titulo || "";
+                    const notaComoNombre = nombres.length === 0 && !!notePresentation.nota?.trim();
                     const abrev = mostrarAbrev ? (servicioAbrevMap.get(slug) ?? "") : "";
                     const todoPrueba = blockAllTrial(agendaBlockMembers(s, sessions));
                     const colaKey = sessionQueueKey(s);
                     const cancelados = sessionCancelledBadgeCount(agendaBlockMembers(s, sessions), colaKey ? colaCounts.get(colaKey) ?? 0 : 0);
-                    const notePresentation = sessionNotePresentation(agendaBlockMembers(s, sessions));
                     const colorBloque = s.estado === "cancelada" ? "cancelada" : todoPrueba ? "prueba" : s.estado;
                     const fill = sessionFillColor(colores, { ...(s as any), servicio_slug: slug }, colorBloque);
                     return (
@@ -224,7 +221,7 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                         horario={`${s.hora_inicio.slice(0, 5)} – ${s.hora_fin.slice(0, 5)}`}
                         plazas={`${ocupados}/${plazas}`}
                         entrenador={s.trainer_id ? trainers.find((t) => t.id === s.trainer_id)?.nombre ?? null : null}
-                        nombres={notePresentation.active.length ? nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null })) : []}
+                        nombres={notePresentation.active.some((row) => row.client_id || row.titulo?.trim()) ? nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null })) : []}
                         cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente") }))}
                         nota={notePresentation.nota}
                         tailTop="top-0"

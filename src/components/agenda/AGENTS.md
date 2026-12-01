@@ -3,3 +3,4 @@
 - Control session hover summaries centrally and dismiss them on captured scroll/wheel events while open, so moving Agenda content cannot leave a stale bubble under a stationary pointer.
 - Keep hover summaries summarized: list cancelled clients by name only, never their cancellation incidence, while the session note still appears; incidences stay in the session menu and editor.
 - Use sessionCancelledBadgeCount on exact block members and queue identity: show cancellation counts only alongside reserved/queue clients; cancelled-only blocks need no badge. Keep accounting unchanged.
+- Select Agenda title clients with sessionLabelClients on exact block members and notes with sessionNotePresentation; this keeps cancelled names visible without promoting their incidences or changing occupied-place counts.

@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Mostrar nombres de clientes cancelados, nunca sus incidencias, cuando no quedan reservas; priorizar nombres reservados al añadirse otro cliente. Sesión real del 05/12/26 a las 10:30 verificada en día, semana, mes y bocadillo sin modificar datos; 28 pruebas correctas.
+
 - [x] Mostrar el icono de cancelación únicamente cuando también hay clientes reservados o en cola; aplicado en día, semana y mes, 14 pruebas correctas y Paloma comprobada sin modificar datos.
 
 - [x] Separar incidencias de clientes cancelados de las notas de Reservados y del bocadillo; caso real del 27/11/26 a las 16:45 verificado sin modificar datos.

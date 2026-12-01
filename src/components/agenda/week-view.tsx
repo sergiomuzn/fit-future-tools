@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { useCenterConfig } from "@/lib/center-schedule";
 import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors";
 import { useServicios } from "@/lib/servicios";
-import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
+import { abreviaturaServicio, sessionLabelClients, sessionMainLabel } from "@/lib/session-label";
 import { useBehaviorConfig } from "@/lib/behavior-config";
 import { hasOnlineBookingDistinction, normalizeQueueKey, sessionQueueKey } from "./online-booking";
 import { agendaBlockMembers, useOnlineAgendaVisibility } from "./use-online-bookings";
@@ -263,23 +263,19 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                       (session as any).servicio_slug ??
                       (isGroup ? servicioGrupoSlug : "") ??
                       "";
-                    const nombresConPrueba: HoverName[] = isGroup
-                      ? (groupNamesMap.get(`${session.fecha}|${session.recurrencia_id}|${session.hora_inicio}|${session.hora_fin}`) ?? [])
-                      : // Only clients of this exact session block; same-time sessions stay independent.
-                        agendaBlockMembers(session, sessions)
-                          .filter((m) => m.estado !== "cancelada" && (m.client_id || m.titulo))
-                          .map((m) => ({ nombre: m.client_id ? clientMap.get(m.client_id as string)?.nombre ?? "?" : markUnregistered(m.titulo ?? "?"), prueba: m.tipo === "prueba", clientId: m.client_id }));
+                    const notePresentation = sessionNotePresentation(agendaBlockMembers(session, sessions));
+                    const nombresConPrueba: HoverName[] = sessionLabelClients(agendaBlockMembers(session, sessions))
+                      .map((m) => ({ nombre: m.client_id ? clientMap.get(m.client_id)?.nombre ?? "?" : markUnregistered(m.titulo ?? "?"), prueba: m.tipo === "prueba", clientId: m.client_id }));
                     const nombres = nombresConPrueba.map((n) => n.nombre);
                     const ocupados = reservedSessionPlaces(agendaBlockMembers(session, sessions));
                     const plazas = agendaBlockMembers(session, sessions).map((m) => (m as any).plazas as number | null).find((n) => n != null) ?? servicioCapMap.get(slug) ?? (isGroup ? Math.max(2, ocupados) : 1);
                     const places = sessionPlaces(plazas, ocupados);
                     // Regla común: 1 plaza → cliente; 2-3 → nombres; 4+ → "N personas".
                     // Sin clientes, la nota de la sesión ocupa el sitio del nombre.
-                    const name = sessionMainLabel(plazas, nombres, w, session.incidencia) || session.titulo || "";
-                    const notaComoNombre = nombres.length === 0 && !!session.incidencia?.trim();
+                    const name = sessionMainLabel(plazas, nombres, w, notePresentation.nota) || session.titulo || "";
+                    const notaComoNombre = nombres.length === 0 && !!notePresentation.nota?.trim();
                     const abrev = mostrarAbrev ? (servicioAbrevMap.get(slug) ?? "") : "";
                     const summary = sessionBlockSummary(agendaBlockMembers(session, sessions), behavior.graciaAutoRealizadaMin);
-                    const notePresentation = sessionNotePresentation(agendaBlockMembers(session, sessions));
                     const todoPrueba = blockAllTrial(agendaBlockMembers(session, sessions));
                     const blockColor = summary.estado === "cancelada" ? "cancelada" : todoPrueba ? "prueba" : summary.estado;
                     const fill = sessionFillColor(colores, { ...(session as any), servicio_slug: slug }, blockColor);
@@ -295,7 +291,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                         horario={`${session.hora_inicio.slice(0, 5)} – ${session.hora_fin.slice(0, 5)}`}
                         plazas={places.label}
                         entrenador={trainerMap.get(session.trainer_id ?? "")?.nombre ?? null}
-                        nombres={notePresentation.active.length ? nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null })) : []}
+                        nombres={notePresentation.active.some((row) => row.client_id || row.titulo?.trim()) ? nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null })) : []}
                         cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente") }))}
                         nota={notePresentation.nota}
                       >

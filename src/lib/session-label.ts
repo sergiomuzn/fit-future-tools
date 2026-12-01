@@ -13,6 +13,13 @@ const PALABRAS_IGNORADAS = new Set([
   "de", "del", "la", "el", "los", "las", "y", "en", "con", "por", "para", "a", "al", "un", "una",
 ]);
 
+/** Exact-block clients for the title: active names first, cancelled names only when alone. */
+export function sessionLabelClients<T extends { estado?: string; client_id?: string | null; titulo?: string | null }>(rows: readonly T[]): T[] {
+  const named = rows.filter((row) => row.client_id || row.titulo?.trim());
+  const active = named.filter((row) => row.estado !== "cancelada");
+  return active.length ? active : named.filter((row) => row.estado === "cancelada");
+}
+
 /** Dos letras significativas del nombre del servicio ("Grupos Reducidos" → "GR"). */
 export function abreviaturaAutomatica(nombre: string | null | undefined): string {
   const limpio = (nombre ?? "")
