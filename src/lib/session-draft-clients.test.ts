@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
-import { cancellationIncidence, cancelDraftClient, draftClientNames, draftSessionMembers, sessionDraftChanges, sessionIncidenceEdits, resizeClientPickerRows, retainSessionEditorRows } from "./session-draft-clients";
+import { cancelDraftClient, draftClientNames, draftSessionMembers, sessionDraftChanges, sessionIncidenceEdits, resizeClientPickerRows, retainSessionEditorRows } from "./session-draft-clients";
+import { newCancellationIncidence } from "./reserved-session-note";
 
 test("an empty editor keeps Daniel only in the sixth row throughout cache refresh and save completion", () => {
   const initial = retainSessionEditorRows<{ client_id: string }>( { key: null, rows: [] }, "empty-session", []);
@@ -55,9 +56,9 @@ test("editing and clearing a cancelled session's note uses the editor value", ()
   strictEqual(sessionIncidenceEdits("Nota corregida", true).current.incidencia, "Nota corregida");
   strictEqual(sessionIncidenceEdits(null, true).current.incidencia, null);
 });
-test("cancelling after editing notes retains both the edit and the cancellation note", () => {
-  const note = cancellationIncidence("Nota editada", "Cliente enfermo");
-  strictEqual(sessionIncidenceEdits(note, true).current.incidencia, "Nota editada\nCliente enfermo");
+test("cancelling keeps the individual incidence separate from the reserved note", () => {
+  const note = newCancellationIncidence("Cliente enfermo");
+  strictEqual(sessionIncidenceEdits(note, true).current.incidencia, "Cliente enfermo");
 });
 test("shared notes on non-cancelled sessions still follow the selected future scope", () => {
   strictEqual(sessionIncidenceEdits("Nota compartida", false).future.incidencia, "Nota compartida");
@@ -72,10 +73,10 @@ test("cancellation note stays on the affected client through draft serialization
   strictEqual(rows[1]?.cancellation?.incidencia, "Avisó por enfermedad");
   strictEqual(rows[1]?.cancellation?.noContabilizar, true);
 });
-test("cancellation incidence preserves previous notes without requiring a new note", () => {
-  strictEqual(cancellationIncidence("Nota previa", " Enfermedad "), "Nota previa\nEnfermedad");
-  strictEqual(cancellationIncidence("Nota previa", " "), "Nota previa");
-  strictEqual(cancellationIncidence(null, " "), null);
+test("cancellation incidence is optional and trims only the individual reason", () => {
+  strictEqual(newCancellationIncidence(" Enfermedad "), "Enfermedad");
+  strictEqual(newCancellationIncidence(" "), null);
+  strictEqual(newCancellationIncidence(null), null);
 });
 test("an empty incidence never prevents cancelling the selected client", () => {
   const draft = cancelDraftClient(["a"], [], "a", false, false, "");
@@ -83,7 +84,7 @@ test("an empty incidence never prevents cancelling the selected client", () => {
   strictEqual(rows.length, 1);
   strictEqual(rows[0]?.clientId, "a");
   strictEqual(rows[0]?.cancellation?.incidencia, "");
-  strictEqual(cancellationIncidence(null, rows[0]?.cancellation?.incidencia), null);
+  strictEqual(newCancellationIncidence(rows[0]?.cancellation?.incidencia), null);
 });
 
 test("cancelling an unsaved client moves only that client into cancellations", () => {
@@ -104,6 +105,15 @@ test("saving only cancellations preserves the client without an active empty row
   strictEqual(rows.length, 1);
   strictEqual(rows[0]?.clientId, "a");
   strictEqual(rows[0]?.cancellation?.noContabilizar, false);
+});
+
+test("a reserved-tab note serializes separately when every draft client cancelled", () => {
+  const cancellation = { id: "marta", clientId: "Marta", noContabilizar: true, incidencia: "Motivo individual" };
+  const rows = draftSessionMembers([], [cancellation], "Preparar material");
+  deepStrictEqual(rows, [
+    { clientId: "Marta", cancellation },
+    { clientId: null, cancellation: null },
+  ]);
 });
 test("mixed draft keeps reserved clients and individual cancellation values", () => {
   const rows = draftSessionMembers(["b"], [{ id: "c", clientId: "a", noContabilizar: true }]);

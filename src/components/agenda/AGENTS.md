@@ -4,3 +4,4 @@
 - Use sessionProtagonistPresentation only for Agenda display: reserved clients outrank queue clients, which outrank cancellations; show only protagonists' notes and cancelled incidences only when cancellations lead. Keep editor shared-note initialization separate.
 - Use sessionCancelledBadgeCount on exact block members and queue identity: show cancellation counts only alongside reserved/queue clients; cancelled-only blocks need no badge. Keep accounting unchanged.
 - Use agendaPresentationMembers for explicitly replaced cancellation history in badges and summaries; keep exact editor/accounting blocks unchanged and never merge unrelated same-time sessions.
+- Save reserved-tab notes on an active empty carrier when only cancellations remain, linked by existing block identity or reemplaza_session_id; never append shared notes to cancellation incidences, and never count carriers as clients or attendance.

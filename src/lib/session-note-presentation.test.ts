@@ -52,6 +52,16 @@ test("reservations take precedence over queue notes", () => {
 });
 test("every cancelled protagonist keeps their incidence; empty active rows are not protagonists", () => {
   const second = { ...ana, id: "second", client_id: "Second", incidencia: "Segundo motivo" };
-  const empty = { id: "empty", client_id: null, estado: "reservada", incidencia: "Nota vacía" };
+  const empty = { id: "empty", client_id: null, estado: "reservada", incidencia: null };
   strictEqual(sessionProtagonistPresentation([ana, second, empty]).nota, "Cancela por dolor en el brazo\nSegundo motivo");
+});
+
+test("a reserved-tab note without clients outranks Marta's cancellation without becoming a client", () => {
+  const note = { id: "note", client_id: null, estado: "reservada", incidencia: "Preparar material" };
+  const result = sessionProtagonistPresentation([ana, note]);
+  strictEqual(result.kind, "reservados");
+  strictEqual(result.noteOnlyReserved, true);
+  strictEqual(result.nota, "Preparar material");
+  deepStrictEqual(result.protagonists, []);
+  strictEqual(result.cancelled[0]?.incidencia, "Cancela por dolor en el brazo");
 });

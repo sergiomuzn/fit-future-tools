@@ -1,5 +1,8 @@
 # Tareas
 
+- [x] Guardar las notas de Reservados aparte de las incidencias de cancelación, también sin clientes reservados; corregidos ambos menús, altas nuevas y cancelaciones en borrador, sin cambiar incidencias ya guardadas.
+- [x] Mostrar la nota vacía de clientes con color de servicio y contador de cancelados; guardado, reapertura, edición semanal y cierre sin guardar verificados con una sesión temporal eliminada, sin tocar la cancelación de Marta.
+
 - [x] Mostrar notas e incidencias de los protagonistas en orden Reservados → Cola → Cancelados, en Agenda y bocadillos; incidencias de ambos cancelados verificadas en día, semana y mes, sin copiar notas ni modificar datos.
 - [x] Recuperar las cancelaciones vinculadas a reservas sustitutas para el indicador; Ilenia/Ana del 01/12/26 a las 19:00 verificada en día y semana, indicador 1 e incidencia oculta. 46 pruebas correctas, sin modificar reservas reales.
 

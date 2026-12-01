@@ -25,10 +25,10 @@ export function sessionProtagonistPresentation<T extends NoteRow>(rows: readonly
   const partition = sessionNotePresentation(rows);
   const named = (row: T) => !!(row.client_id || row.titulo?.trim());
   const queued = (row: T) => row.booking_tipo === "cola" || !!row.__cola;
-  const reserved = partition.active.filter((row) => named(row) && !queued(row));
+  const reserved = partition.active.filter((row) => (named(row) || row.incidencia?.trim()) && !queued(row));
   const queue = partition.active.filter((row) => named(row) && queued(row));
   const protagonists = reserved.length ? reserved : queue.length || queueCount > 0 ? queue : partition.cancelled.filter(named);
   const kind = reserved.length ? "reservados" : queue.length || queueCount > 0 ? "cola" : protagonists.length ? "cancelados" : "vacia";
   const notes = (kind === "vacia" ? partition.active : protagonists).flatMap((row) => row.incidencia?.trim() ? [row.incidencia.trim()] : []);
-  return { ...partition, protagonists, kind, nota: [...new Set(notes)].join("\n") || null };
+  return { ...partition, protagonists: protagonists.filter(named), kind, nota: [...new Set(notes)].join("\n") || null, noteOnlyReserved: kind === "reservados" && !reserved.some(named) };
 }

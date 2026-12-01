@@ -1,3 +1,5 @@
+import { saveReservedSessionNote } from "./save-reserved-session-note";
+import { newCancellationIncidence } from "@/lib/reserved-session-note";
 import { SessionClientStripe } from "@/components/clients/session-client-stripe";
 import { sessionSharedNote } from "@/lib/session-note-presentation";
 import { useEffect, useRef, useState } from "react";
@@ -7,7 +9,7 @@ import { enterToSave } from "@/lib/enter-to-save";
 import { MoreHorizontal, Ban, UserMinus, FlaskConical } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { clientCancellationFields } from "@/lib/session-state";
-import { cancellationIncidence, cancelDraftClient, draftClientNames, draftSessionMembers, sessionIncidenceEdits, type DraftCancellation } from "@/lib/session-draft-clients";
+import { cancelDraftClient, draftClientNames, draftSessionMembers, sessionIncidenceEdits, type DraftCancellation } from "@/lib/session-draft-clients";
 import { isOnlyClientCancellation } from "@/lib/session-scope-ask";
 import { commitAgendaRows } from "@/lib/agenda-session-cache";
 import { automaticSessionState } from "@/lib/session-state";
@@ -120,8 +122,13 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
 
   // Fetch group members (same recurrencia_id + fecha + hora_inicio) when editing a group.
   const { data: groupMembersData } = useQuery({
-    queryKey: ["group-members", recurrenciaId, session?.fecha, session?.hora_inicio],
+    queryKey: ["group-members", recurrenciaId, session?.fecha, session?.hora_inicio, session?.reemplaza_session_id],
     queryFn: async () => {
+      if (session?.id && session.reemplaza_session_id && !recurrenciaId) {
+        const { data, error } = await supabase.from("sessions").select("*").in("id", [session.id, session.reemplaza_session_id]);
+        if (error) throw error;
+        return (data ?? []) as Session[];
+      }
       if (!recurrenciaId || !session?.fecha || !session?.hora_inicio) return [] as Session[];
       const { data } = await supabase
         .from("sessions")
@@ -131,7 +138,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
         .eq("hora_inicio", session.hora_inicio);
       return (data ?? []) as Session[];
     },
-    enabled: open && !isNew && !!recurrenciaId && (session?.ocupacion === 2),
+    enabled: open && !isNew && (!!session?.reemplaza_session_id || (!!recurrenciaId && session?.ocupacion === 2)),
     // Siempre datos frescos: si se guardan miembros antiguos en caché, al
     // cambiar un cliente por otro la sesión no se actualizaría correctamente.
     staleTime: 0,
@@ -342,7 +349,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
     let note = "";
     const nombre = clientsForCancelled.find((c) => c.id === row.client_id)?.nombre ?? (row.client_id ? undefined : row.titulo ?? undefined);
     if (!(await confirm({ title: clientCancellationTitle(nombre), confirmText: "Cliente Cancela", cancelText: "Cerrar", textInput: { label: "Incidencia", onConfirm: (value) => { note = value; } } }))) return;
-    const updated = { ...row, ...clientCancellationFields(row.por_confirmar, behaviorCfg.cancelacionDefaultNoContabilizar), incidencia: cancellationIncidence(row.id === session?.id ? incidencia : row.incidencia, note) } as Session;
+    const updated = { ...row, ...clientCancellationFields(row.por_confirmar, behaviorCfg.cancelacionDefaultNoContabilizar), incidencia: newCancellationIncidence(note) } as Session;
     setCancelledIds((old) => [...old, row.id]);
     setCancelledOverrides((old) => [...old.filter((r) => r.id !== row.id), updated]);
     if (row.client_id === clientId) setClientId(null);
@@ -567,7 +574,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
       // Recurrencia: compartida entre todas las fechas de la serie (para poder
       // cancelar la serie futura más adelante). Para grupos también agrupa a
       // los miembros del mismo día.
-      const members = draftSessionMembers(memberIds, draftCancelled);
+      const members = draftSessionMembers(memberIds, draftCancelled, incidencia);
       // Nombres escritos a mano en huecos sin cliente: ocupan plaza con titulo.
       const nameRows = nameOnly.map((nombre) => ({ clientId: null as string | null, cancellation: null as DraftCancellation | null, nombre }));
       // Si solo hay nombres a mano, el hueco vacío genérico no hace falta.
@@ -588,7 +595,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
           estado: cancellation ? "cancelada" as const : estadoForDate(fecha),
           por_confirmar: cancellation ? false : base.por_confirmar,
           no_contabilizar: cancellation?.noContabilizar ?? false,
-          incidencia: cancellation ? cancellationIncidence(base.incidencia, cancellation.incidencia) : base.incidencia,
+          incidencia: cancellation ? newCancellationIncidence(cancellation.incidencia) : base.incidencia,
           ocupacion: grupo || members.length > 1 ? 2 : 1,
           client_id: cid,
           recurrencia_id: seriesId,
@@ -939,9 +946,19 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
       const blockIds = (groupMembersData?.length ? groupMembersData : [session]).map((row) => row.id).filter((id): id is string => !!id);
       const { error: groupError } = await supabase.from("sessions").update({ recurrencia_id: rec, ocupacion: 2 }).in("id", blockIds);
       if (groupError) { toast.error(groupError.message); return; }
-      const { data, error } = await supabase.from("sessions").insert(draftCancelled.map((c) => ({ ...base, incidencia: cancellationIncidence(base.incidencia, c.incidencia), client_id: c.clientId, estado: "cancelada" as const, por_confirmar: false, no_contabilizar: c.noContabilizar, recurrencia_id: rec, ocupacion: 2 }))).select("*");
+      const { data, error } = await supabase.from("sessions").insert(draftCancelled.map((c) => ({ ...base, incidencia: newCancellationIncidence(c.incidencia), client_id: c.clientId, estado: "cancelada" as const, por_confirmar: false, no_contabilizar: c.noContabilizar, recurrencia_id: rec, ocupacion: 2 }))).select("*");
       if (error) { toast.error(error.message); return; }
       commitAgendaRows(qc, data ?? []);
+    }
+    if (!isNew && session.id) {
+      const ids = [...new Set([session.id, ...(groupMembersData ?? []).map((row) => row.id)])];
+      const { data: currentRows, error: noteReadError } = await supabase.from("sessions").select("*").in("id", ids);
+      if (noteReadError) { toast.error(noteReadError.message); return; }
+      const noteBase = currentRows?.find((row) => row.id === session.id);
+      if (noteBase) {
+        try { await saveReservedSessionNote(qc, currentRows ?? [], noteBase as Session, incidencia); }
+        catch (error) { toast.error(error instanceof Error ? error.message : "No se pudo guardar la nota de Reservados"); return; }
+      }
     }
     // Las sesiones de prueba no generan bono; el tipo "Prueba" se deriva de la sesión.
     refreshAgenda(qc);

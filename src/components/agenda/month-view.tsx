@@ -214,7 +214,7 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                     const abrev = mostrarAbrev ? (servicioAbrevMap.get(slug) ?? "") : "";
                     const todoPrueba = blockAllTrial(agendaBlockMembers(s, sessions));
                     const cancelados = sessionCancelledBadgeCount(presentationMembers, enCola);
-                    const colorBloque = notePresentation.kind === "cancelados" ? "cancelada" : notePresentation.kind === "cola" ? "reservada" : todoPrueba ? "prueba" : s.estado;
+                    const colorBloque = notePresentation.kind === "cancelados" ? "cancelada" : notePresentation.kind === "cola" || notePresentation.noteOnlyReserved ? "reservada" : todoPrueba ? "prueba" : s.estado;
                     const fill = sessionFillColor(colores, { ...(s as any), servicio_slug: slug }, colorBloque);
                     return (
                       <SessionSummaryHover

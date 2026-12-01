@@ -282,7 +282,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                     const abrev = mostrarAbrev ? (servicioAbrevMap.get(slug) ?? "") : "";
                     const summary = sessionBlockSummary(agendaBlockMembers(session, sessions), behavior.graciaAutoRealizadaMin);
                     const todoPrueba = blockAllTrial(agendaBlockMembers(session, sessions));
-                    const blockColor = notePresentation.kind === "cola" ? "reservada" : summary.estado === "cancelada" ? "cancelada" : todoPrueba ? "prueba" : summary.estado;
+                    const blockColor = notePresentation.kind === "cola" || notePresentation.noteOnlyReserved ? "reservada" : notePresentation.kind === "cancelados" ? "cancelada" : todoPrueba ? "prueba" : summary.estado;
                     const fill = sessionFillColor(colores, { ...(session as any), servicio_slug: slug }, blockColor);
                     const cancelados = sessionCancelledBadgeCount(presentationMembers, enCola);
                     return (

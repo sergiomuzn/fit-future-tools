@@ -56,3 +56,10 @@ test("a typed reserved name also keeps the badge visible", () => {
 test("a queue without cancellations never adds a cancellation badge", () => {
   strictEqual(sessionCancelledBadgeCount([], 2), 0);
 });
+
+test("a reserved-tab note without clients shows Marta's cancellation badge", () => {
+  strictEqual(sessionCancelledBadgeCount([
+    { estado: "reservada", client_id: null, incidencia: "Preparar material" },
+    { estado: "cancelada", client_id: "marta", incidencia: "Motivo individual" },
+  ]), 1);
+});

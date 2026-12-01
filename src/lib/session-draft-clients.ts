@@ -26,11 +26,6 @@ export function resizeClientPickerRows(selected: (string | null)[], count: numbe
   return [...next, ...Array.from({ length: size - next.length }, () => null)];
 }
 
-/** Keep existing notes; a cancellation note belongs only to its client's row. */
-export function cancellationIncidence(existing: string | null | undefined, note: string | null | undefined) {
-  return [existing?.trim(), note?.trim()].filter(Boolean).join("\n") || null;
-}
-
 /** A cancelled session's edited incidence is local, never a recurring-series note. */
 export function sessionIncidenceEdits(edited: string | null, cancelled: boolean) {
   return {
@@ -52,9 +47,10 @@ export function draftClientNames(selected: (string | null)[], texts: string[]): 
 }
 
 /** Empty sessions get a placeholder only when there is no cancellation row. */
-export function draftSessionMembers(selected: (string | null)[], cancelled: DraftCancellation[]) {
+export function draftSessionMembers(selected: (string | null)[], cancelled: DraftCancellation[], reservedNote?: string | null) {
   const active = selected.filter((id): id is string => !!id).map((clientId) => ({ clientId, cancellation: null as DraftCancellation | null }));
-  const rows = [...active, ...cancelled.map((cancellation) => ({ clientId: cancellation.clientId, cancellation }))];
+  const rows: { clientId: string | null; cancellation: DraftCancellation | null }[] = [...active, ...cancelled.map((cancellation) => ({ clientId: cancellation.clientId, cancellation }))];
+  if (!active.length && cancelled.length && reservedNote?.trim()) rows.push({ clientId: null, cancellation: null });
   return rows.length ? rows : [{ clientId: null, cancellation: null }];
 }
 /** Derive saved membership without mutating persisted rows while editing. */

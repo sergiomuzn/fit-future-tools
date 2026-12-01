@@ -10,7 +10,8 @@ import { supabase, type Session, type Trainer, type Client, type ClientBono, EST
 import { HOUR_START, HOUR_END, SLOT_MIN, SLOT_PX, TOTAL_PX, pxToMin, pxToMinRaw, snapMin, minToTime, timeToMin, formatDateISO } from "./types";
 import { HuecoPanel, type HuecoPanelDraft } from "./hueco-panel";
 import { saveSessionClients } from "./save-session-clients";
-import { cancellationIncidence, draftSessionMembers } from "@/lib/session-draft-clients";
+import { newCancellationIncidence } from "@/lib/reserved-session-note";
+import { draftSessionMembers } from "@/lib/session-draft-clients";
 import { isOnlyClientCancellationPanel } from "@/lib/session-scope-ask";
 import { reservedSessionPlaces, sessionPlaces } from "@/lib/session-places";
 import { automaticSessionState, sessionBlockSummary, sessionBlockKey } from "@/lib/session-state";
@@ -903,7 +904,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
     if (!ps.id) {
       const capacity = Math.max(1, draft.plazas ?? servicioCapMap.get(draft.servicioSlug) ?? 1);
       const selected = draft.clientIds.slice(0, capacity);
-      const members = draftSessionMembers(selected, draft.cancelledClients);
+      const members = draftSessionMembers(selected, draft.cancelledClients, draft.notas);
       const grouped = capacity > 1 || members.length > 1;
       const recurrenciaId = draft.repeatWeeks > 0 || grouped ? crypto.randomUUID() : null;
       const inserts = Array.from({ length: draft.repeatWeeks + 1 }, (_, week) => (week === 0 ? members : draftSessionMembers(selected, [])).map(({ clientId, cancellation }) => {
@@ -920,7 +921,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
           tipo: week === 0 && clientId && draft.pruebaClientIds.includes(clientId) ? "prueba" : null,
           por_confirmar: !cancellation && draft.estado === "reservada" && draft.porConfirmar,
           no_contabilizar: cancellation?.noContabilizar ?? false,
-          incidencia: cancellation ? cancellationIncidence(draft.notas, cancellation.incidencia) : draft.notas || null,
+          incidencia: cancellation ? newCancellationIncidence(cancellation.incidencia) : draft.notas || null,
           ocupacion: grouped ? 2 : 1,
           recurrencia_id: recurrenciaId,
           plazas: draft.plazas,
@@ -1044,13 +1045,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
         plazas: draft.plazas,
       } as any).in("id", cancelledOnlyIds);
       if (cancelledError) return toast.error(cancelledError.message), false;
-      // Preserve the individual cancellation note; unchanged common notes must not overwrite it.
-      if (draft.notas !== (sessionSharedNote(ps) ?? "")) {
-        for (const row of allRows.filter((r) => cancelledOnlyIds.includes(r.id))) {
-          const { error: noteError } = await supabase.from("sessions").update({ incidencia: cancellationIncidence(row.incidencia, draft.notas) }).eq("id", row.id);
-          if (noteError) return toast.error(noteError.message), false;
-        }
-      }
+      // Reserved notes live on active rows, never on a client's cancellation.
     }
     // Marcas de "No contabilizar" hechas en el panel antes de guardar.
     for (const [sessionId, value] of Object.entries(draft.noContabilizar ?? {})) {
@@ -1492,7 +1487,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
                 colaDia.filter((entry) => colaKey !== null && normalizeQueueKey(entry.clave) === colaKey));
               const notePresentation = sessionProtagonistPresentation(presentationMembers, enCola);
               const todoPrueba = blockAllTrial(agendaBlockMembers(session, sessions));
-              const estadoForColor = notePresentation.kind === "cola" ? "reservada" : summary.estado === "cancelada" ? "cancelada" : todoPrueba
+              const estadoForColor = notePresentation.kind === "cola" || notePresentation.noteOnlyReserved ? "reservada" : notePresentation.kind === "cancelados" ? "cancelada" : todoPrueba
                 ? "prueba"
                 : needsRenewal && !multiPlaza
                   ? "renovacion"
@@ -1522,7 +1517,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
 
               const isUltraCompact = height <= 20;
               const isCompact = height <= 36;
-              const isCanceladaNC = notePresentation.kind !== "cola" && summary.estado === "cancelada" && summary.cancelled.every((row) => row.no_contabilizar);
+              const isCanceladaNC = notePresentation.kind !== "cola" && !notePresentation.noteOnlyReserved && summary.estado === "cancelada" && summary.cancelled.every((row) => row.no_contabilizar);
               const isPorConfirmar = session.estado === "reservada" && (session as any).por_confirmar;
               const fill = sessionFillColor(colores, { ...(session as any), servicio_slug: servicioSlug }, estadoForColor);
               const cancelados = sessionCancelledBadgeCount(presentationMembers, enCola);

@@ -1,6 +1,6 @@
 import { supabase, type Session } from "@/lib/db";
 import { commitAgendaRows, removeAgendaRows } from "@/lib/agenda-session-cache";
-import { cancellationIncidence, sessionDraftChanges } from "@/lib/session-draft-clients";
+import { sessionDraftChanges } from "@/lib/session-draft-clients";
 import { clientRemovalAction, EMPTY_SESSION_CLIENT } from "./remove-session-client";
 import { notificarReservasCanceladas, notificarSesionesAsignadas, ofrecerPlazasLiberadas } from "@/lib/notificaciones.functions";
 import { isSelfBooking, sessionQueueKey } from "./online-booking";
@@ -8,6 +8,8 @@ import { validCancellationReason } from "@/lib/centre-cancellation";
 import type { HuecoPanelDraft } from "./hueco-panel";
 import type { QueryClient } from "@tanstack/react-query";
 import { reservedSessionPlaces } from "@/lib/session-places";
+import { newCancellationIncidence } from "@/lib/reserved-session-note";
+import { saveReservedSessionNote } from "./save-reserved-session-note";
 
 /** Called only by Save: edit-time actions never write rows or emit notices. */
 export async function saveSessionClients(qc: QueryClient, rows: Session[], draft: HuecoPanelDraft, base: Session) {
@@ -31,7 +33,7 @@ export async function saveSessionClients(qc: QueryClient, rows: Session[], draft
       const { error } = await supabase.from("sessions").update({ por_confirmar: false }).eq("id", original.id);
       if (error) throw error;
     }
-    const { data, error } = await supabase.from("sessions").update({ estado: "cancelada", por_confirmar: false, no_contabilizar: c.noContabilizar, incidencia: cancellationIncidence(original.incidencia, c.incidencia) }).eq("id", original.id).select("*").single();
+    const { data, error } = await supabase.from("sessions").update({ estado: "cancelada", por_confirmar: false, no_contabilizar: c.noContabilizar, incidencia: newCancellationIncidence(c.incidencia) }).eq("id", original.id).select("*").single();
     if (error) throw error;
     accept(data as Session); notices.push(original.id);
     const key = sessionQueueKey(original); if (key) queueKeys.add(key);
@@ -77,7 +79,7 @@ export async function saveSessionClients(qc: QueryClient, rows: Session[], draft
       titulo: clientId ? null : (nombre ?? null),
       estado: cancellation ? "cancelada" : draft.estado, por_confirmar: cancellation ? false : draft.porConfirmar,
       no_contabilizar: cancellation?.noContabilizar ?? false, tipo: !cancellation && clientId && draft.pruebaClientIds.includes(clientId) ? "prueba" : null,
-      incidencia: cancellation ? cancellationIncidence(draft.notas, cancellation.incidencia) : draft.notas || null, plazas: draft.plazas, booking_tipo: "centro",
+      incidencia: cancellation ? newCancellationIncidence(cancellation.incidencia) : draft.notas || null, plazas: draft.plazas, booking_tipo: "centro",
       slot_instance_id: base.slot_instance_id ?? null, recurrencia_id: rec, ocupacion: grouped ? 2 : base.ocupacion,
       reemplaza_session_id: !base.slot_instance_id ? next.find((r) => r.estado === "cancelada")?.id ?? null : null,
     };
@@ -98,5 +100,5 @@ export async function saveSessionClients(qc: QueryClient, rows: Session[], draft
   // El centro ha marcado que ha cancelado el propio cliente: no se le avisa.
   if (notices.length) void notificarReservasCanceladas({ data: { sessionIds: notices, origen: "cliente" } }).catch(() => {});
   if (queueKeys.size) void ofrecerPlazasLiberadas({ data: { claves: [...queueKeys] } }).catch(() => {});
-  return next;
+  return saveReservedSessionNote(qc, next, base, draft.notas);
 }
