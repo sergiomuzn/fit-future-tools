@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Separar incidencias de clientes cancelados de las notas de Reservados y del bocadillo; caso real del 27/11/26 a las 16:45 verificado sin modificar datos.
+
 - [x] Añadir franjas por cliente para Prueba, Caducado y Renovar en menús y bocadillos, con explicación al mantener el cursor; 17 pruebas correctas y renovación/caducidad comprobadas con clientes reales, prueba verificada en borrador sin guardar reservas.
 
 - [x] Guardar sesiones con nombre escrito a mano sin cliente registrado: el texto del buscador se guarda como título de la sesión, ocupa plaza y se muestra en Agenda (día/semana/mes), panel e Historial; 4 pruebas nuevas (187 en total) y verificación real en ordenador y teléfono, claro y oscuro, con datos temporales eliminados.

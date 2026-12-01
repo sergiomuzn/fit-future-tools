@@ -1,5 +1,6 @@
 import { blockAllTrial } from "@/lib/session-trial";
 import { sessionCancelledClientCount } from "@/lib/session-cancelled-count";
+import { sessionNotePresentation } from "@/lib/session-note-presentation";
 import { markUnregistered } from "@/lib/unregistered-client";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
 import { useMemo, useState } from "react";
@@ -86,7 +87,7 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
   const groupNamesMap = useMemo(() => {
     const m = new Map<string, HoverName[]>();
     for (const s of sessions) {
-      if (s.recurrencia_id && s.ocupacion === 2 && (s.client_id || s.titulo)) {
+      if (s.recurrencia_id && s.ocupacion === 2 && (s.client_id || s.titulo) && s.estado !== "cancelada") {
         const key = `${s.fecha}|${s.recurrencia_id}|${s.hora_inicio}|${s.hora_fin}`;
         const nombre = s.client_id ? clientMap.get(s.client_id)?.nombre ?? "?" : markUnregistered(s.titulo ?? "?");
         const entry = { nombre, prueba: s.tipo === "prueba", clientId: s.client_id };
@@ -193,6 +194,7 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                     const abrev = mostrarAbrev ? (servicioAbrevMap.get(slug) ?? "") : "";
                     const todoPrueba = blockAllTrial(agendaBlockMembers(s, sessions));
                     const cancelados = sessionCancelledClientCount(agendaBlockMembers(s, sessions));
+                    const notePresentation = sessionNotePresentation(agendaBlockMembers(s, sessions));
                     const colorBloque = s.estado === "cancelada" ? "cancelada" : todoPrueba ? "prueba" : s.estado;
                     const fill = sessionFillColor(colores, { ...(s as any), servicio_slug: slug }, colorBloque);
                     return (
@@ -204,8 +206,9 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                         horario={`${s.hora_inicio.slice(0, 5)} – ${s.hora_fin.slice(0, 5)}`}
                         plazas={`${ocupados}/${plazas}`}
                         entrenador={s.trainer_id ? trainers.find((t) => t.id === s.trainer_id)?.nombre ?? null : null}
-                        nombres={nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null }))}
-                        nota={s.incidencia}
+                        nombres={notePresentation.active.length ? nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null })) : []}
+                        cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente"), incidencia: row.incidencia }))}
+                        nota={notePresentation.nota}
                         tailTop="top-0"
                       >
                       <button

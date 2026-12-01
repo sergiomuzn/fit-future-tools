@@ -18,13 +18,14 @@ interface Props {
   plazas: string;
   entrenador?: string | null;
   nombres: Array<string | HoverName>;
+  cancelados?: Array<{ nombre: string; incidencia: string | null }>;
   nota?: string | null;
   /** Vertical position of the tail; short rows (month view) need it higher. */
   tailTop?: string;
 }
 
 /** Session summary bubble shown on hover, styled like the Agenda session menu header. */
-export function SessionSummaryHover({ children, servicio, servicioSlug, color, horario, plazas, entrenador, nombres, nota, tailTop = "top-4" }: Props) {
+export function SessionSummaryHover({ children, servicio, servicioSlug, color, horario, plazas, entrenador, nombres, nota, cancelados = [], tailTop = "top-4" }: Props) {
   const { servicioColor } = useColores();
   // The service marker is independent of the session's trial/cancellation state.
   const summaryServiceColor = servicioColor(servicioSlug) ?? color;
@@ -75,7 +76,7 @@ export function SessionSummaryHover({ children, servicio, servicioSlug, color, h
             {horario}{entrenador ? ` · ${entrenador}` : ""}
           </div>
         </div>
-        <div className="px-3.5 py-2.5">
+        {(entries.length > 0 || cancelados.length === 0) && <div className="px-3.5 py-2.5">
           <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             <Users className="h-3 w-3" /> Clientes reservados
           </div>
@@ -89,7 +90,11 @@ export function SessionSummaryHover({ children, servicio, servicioSlug, color, h
               </li>
             ))}
           </ul>
-        </div>
+        </div>}
+        {cancelados.length > 0 && <div className="border-t px-3.5 py-2.5">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-state-cancelada"><Users className="h-3 w-3" /> Cancelados</div>
+          <ul className="space-y-1.5">{cancelados.map((cliente, i) => <li key={i} className="rounded-md bg-muted/50 px-2 py-1 text-xs"><span className="font-medium">{formatNameTitle(stripUnregistered(cliente.nombre))}</span>{cliente.incidencia?.trim() && <p className="mt-1 whitespace-pre-wrap break-words"><span className="font-medium text-muted-foreground">Incidencia: </span>{cliente.incidencia}</p>}</li>)}</ul>
+        </div>}
         {notaTxt && (
           <div className="border-t px-3.5 py-2.5">
             <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">

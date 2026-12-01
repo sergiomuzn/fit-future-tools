@@ -1,4 +1,5 @@
 import { SessionClientStripe } from "@/components/clients/session-client-stripe";
+import { sessionSharedNote } from "@/lib/session-note-presentation";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -203,7 +204,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
     setClientId(session?.estado === "cancelada" ? null : session?.client_id ?? null);
     setTrainerId(session?.trainer_id ?? null);
     setEsPrueba(session?.estado === "prueba" || (session as any)?.tipo === "prueba");
-    setIncidencia(session?.incidencia ?? "");
+    setIncidencia(sessionSharedNote(session) ?? "");
     setGrupo((session?.ocupacion ?? 1) === 2);
     setServicioSlug(
       ((session as any)?.servicio_slug as string | null | undefined) ??
@@ -342,7 +343,6 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
     const nombre = clientsForCancelled.find((c) => c.id === row.client_id)?.nombre ?? (row.client_id ? undefined : row.titulo ?? undefined);
     if (!(await confirm({ title: clientCancellationTitle(nombre), confirmText: "Cliente Cancela", cancelText: "Cerrar", textInput: { label: "Incidencia", onConfirm: (value) => { note = value; } } }))) return;
     const updated = { ...row, ...clientCancellationFields(row.por_confirmar, behaviorCfg.cancelacionDefaultNoContabilizar), incidencia: cancellationIncidence(row.id === session?.id ? incidencia : row.incidencia, note) } as Session;
-    if (row.id === session?.id) setIncidencia(updated.incidencia ?? "");
     setCancelledIds((old) => [...old, row.id]);
     setCancelledOverrides((old) => [...old.filter((r) => r.id !== row.id), updated]);
     if (row.client_id === clientId) setClientId(null);
@@ -421,7 +421,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
       grupo,
       repeatWeeks,
       incidencia: incidencia || null,
-      expectedIncidencia: cancelledOverrides.find((r) => r.id === session.id)?.incidencia ?? session.incidencia ?? null,
+      expectedIncidencia: sessionSharedNote(session),
       clientId,
       nombreLibre,
       sessionCancelada: cancelledIds.includes(session.id) || session.estado === "cancelada",
@@ -487,7 +487,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
         const { error: pendingError } = await supabase.from("sessions").update({ por_confirmar: false }).eq("id", row.id);
         if (pendingError) return toast.error(pendingError.message);
       }
-      const { error } = await supabase.from("sessions").update({ estado: "cancelada", por_confirmar: false, no_contabilizar: !!row.no_contabilizar, incidencia: row.id === session.id ? incidencia || null : row.incidencia }).eq("id", row.id);
+      const { error } = await supabase.from("sessions").update({ estado: "cancelada", por_confirmar: false, no_contabilizar: !!row.no_contabilizar, incidencia: row.incidencia }).eq("id", row.id);
       if (error) return toast.error(error.message);
     }
     // El centro ha marcado que ha cancelado el propio cliente: no se le avisa.
@@ -862,7 +862,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
           await notificarReservasCanceladas({ data: { sessionIds: [session.id], motivo: saveRemovalReasons[session.id] } });
         }
         const cancelledRow = cancelledRows.find((r) => r.id === session.id);
-        const incidenceEdits = sessionIncidenceEdits(base.incidencia, !!cancelledRow);
+        const incidenceEdits = sessionIncidenceEdits(cancelledRow ? cancelledRow.incidencia : base.incidencia, !!cancelledRow);
         const payload = { ...base, ...incidenceEdits.current, estado: session.estado === "cancelada" || cancelledIds.includes(session.id ?? "") ? "cancelada" as SesionEstado : estadoForDate(session.fecha!), no_contabilizar: cancelledRow?.no_contabilizar ?? false, client_id: session.estado === "cancelada" || cancelledIds.includes(session.id ?? "") ? session.client_id : clientId };
         if (scope === "future" && recurrenciaId) {
           // Aplicar a todas las sesiones futuras de la serie (misma serie, fecha >= actual).
@@ -1147,7 +1147,19 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
           </div>
 
 
-          {(cancelledRows.length > 0 || draftCancelled.length > 0) && <div className="space-y-2"><Label>Cancelados ({cancelledRows.length + draftCancelled.length})</Label>{cancelledRows.map((row) => <div key={row.id} className="flex items-center justify-between gap-2 rounded-md border p-2 text-sm"><span>{clientsForCancelled.find((c) => c.id === row.client_id)?.nombre ?? "Cliente"}</span><label className="flex items-center gap-2 text-xs"><Checkbox checked={!!row.no_contabilizar} onCheckedChange={(v) => { setCancelledOverrides((old) => [...old.filter((r) => r.id !== row.id), { ...row, no_contabilizar: !!v }]); }} />No contabilizar</label></div>)}{draftCancelled.map((c) => <div key={c.id} className="flex items-center justify-between gap-2 rounded-md border p-2 text-sm"><span>{clientsForCancelled.find((client) => client.id === c.clientId)?.nombre ?? "Cliente"}</span><label className="flex items-center gap-2 text-xs"><Checkbox checked={c.noContabilizar} onCheckedChange={(v) => setDraftCancelled((old) => old.map((row) => row.id === c.id ? { ...row, noContabilizar: !!v } : row))} />No contabilizar</label></div>)}</div>}
+          {(cancelledRows.length > 0 || draftCancelled.length > 0) && <div className="space-y-2">
+            <Label>Cancelados ({cancelledRows.length + draftCancelled.length})</Label>
+            {cancelledRows.map((row) => <div key={row.id} className="space-y-2 rounded-md border p-2 text-sm">
+              <div className="flex items-center justify-between gap-2"><span>{clientsForCancelled.find((c) => c.id === row.client_id)?.nombre ?? row.titulo ?? "Cliente"}</span><label className="flex items-center gap-2 text-xs"><Checkbox checked={!!row.no_contabilizar} onCheckedChange={(v) => { setCancelledOverrides((old) => [...old.filter((r) => r.id !== row.id), { ...row, no_contabilizar: !!v }]); }} />No contabilizar</label></div>
+              <Label htmlFor={`cancel-incidence-${row.id}`}>Incidencia</Label>
+              <Textarea id={`cancel-incidence-${row.id}`} value={row.incidencia ?? ""} rows={2} onChange={(e) => setCancelledOverrides((old) => [...old.filter((r) => r.id !== row.id), { ...row, incidencia: e.target.value }])} />
+            </div>)}
+            {draftCancelled.map((c) => <div key={c.id} className="space-y-2 rounded-md border p-2 text-sm">
+              <div className="flex items-center justify-between gap-2"><span>{clientsForCancelled.find((client) => client.id === c.clientId)?.nombre ?? "Cliente"}</span><label className="flex items-center gap-2 text-xs"><Checkbox checked={c.noContabilizar} onCheckedChange={(v) => setDraftCancelled((old) => old.map((row) => row.id === c.id ? { ...row, noContabilizar: !!v } : row))} />No contabilizar</label></div>
+              <Label htmlFor={`cancel-incidence-${c.id}`}>Incidencia</Label>
+              <Textarea id={`cancel-incidence-${c.id}`} value={c.incidencia ?? ""} rows={2} onChange={(e) => setDraftCancelled((old) => old.map((row) => row.id === c.id ? { ...row, incidencia: e.target.value } : row))} />
+            </div>)}
+          </div>}
           <div className="grid grid-cols-2 gap-3">
             <div className="flex items-center gap-2">
               {canEditSessionPending(estado, reservasPortalIds.length > 0, !!(session as any)?.por_confirmar) ? (

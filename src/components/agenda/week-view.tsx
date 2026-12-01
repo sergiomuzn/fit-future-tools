@@ -1,5 +1,6 @@
 import { blockAllTrial } from "@/lib/session-trial";
 import { sessionCancelledClientCount } from "@/lib/session-cancelled-count";
+import { sessionNotePresentation } from "@/lib/session-note-presentation";
 import { markUnregistered } from "@/lib/unregistered-client";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
 import { sessionBlockKey, sessionBlockSummary } from "@/lib/session-state";
@@ -279,6 +280,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                     const abrev = mostrarAbrev ? (servicioAbrevMap.get(slug) ?? "") : "";
                     const summary = sessionBlockSummary(agendaBlockMembers(session, sessions), behavior.graciaAutoRealizadaMin);
                     const cancelados = sessionCancelledClientCount(agendaBlockMembers(session, sessions));
+                    const notePresentation = sessionNotePresentation(agendaBlockMembers(session, sessions));
                     const todoPrueba = blockAllTrial(agendaBlockMembers(session, sessions));
                     const blockColor = summary.estado === "cancelada" ? "cancelada" : todoPrueba ? "prueba" : summary.estado;
                     const fill = sessionFillColor(colores, { ...(session as any), servicio_slug: slug }, blockColor);
@@ -293,8 +295,9 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                         horario={`${session.hora_inicio.slice(0, 5)} – ${session.hora_fin.slice(0, 5)}`}
                         plazas={places.label}
                         entrenador={trainerMap.get(session.trainer_id ?? "")?.nombre ?? null}
-                        nombres={nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null }))}
-                        nota={session.incidencia}
+                        nombres={notePresentation.active.length ? nombresConPrueba.map((n) => ({ nombre: String(n.nombre).toUpperCase(), prueba: n.prueba, clientId: n.clientId ?? null })) : []}
+                        cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente"), incidencia: row.incidencia }))}
+                        nota={notePresentation.nota}
                       >
                       <button
                         data-online-booking={hasOnlineBookingDistinction(behavior.distinguirReservasOnline, agendaBlockMembers(session, sessions)) || undefined}

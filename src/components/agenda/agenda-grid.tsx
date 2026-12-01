@@ -1,5 +1,6 @@
 import { markUnregistered } from "@/lib/unregistered-client";
 import { sessionCancelledClientCount } from "@/lib/session-cancelled-count";
+import { sessionNotePresentation, sessionSharedNote } from "@/lib/session-note-presentation";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1043,7 +1044,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
       } as any).in("id", cancelledOnlyIds);
       if (cancelledError) return toast.error(cancelledError.message), false;
       // Preserve the individual cancellation note; unchanged common notes must not overwrite it.
-      if (draft.notas !== (ps.incidencia ?? "")) {
+      if (draft.notas !== (sessionSharedNote(ps) ?? "")) {
         for (const row of allRows.filter((r) => cancelledOnlyIds.includes(r.id))) {
           const { error: noteError } = await supabase.from("sessions").update({ incidencia: cancellationIncidence(row.incidencia, draft.notas) }).eq("id", row.id);
           if (noteError) return toast.error(noteError.message), false;
@@ -1076,7 +1077,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
       esPrueba: draft.pruebaClientIds.length > 0 || activasOrig.some((row) => (row.tipo === "prueba") !== draft.pruebaSessionIds.includes(row.id)),
       porConfirmarOriginal: !!ps.por_confirmar,
       porConfirmar: draft.porConfirmar,
-      notasOriginal: ps.incidencia ?? "",
+      notasOriginal: sessionSharedNote(ps) ?? "",
       notas: draft.notas,
       plazasOriginal: (ps as any).plazas ?? null,
       plazas: draft.plazas,
@@ -1485,6 +1486,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               const renovarSufijo = (_clientId: string | null | undefined) => "";
               const summary = sessionBlockSummary(agendaBlockMembers(session, sessions), behavior.graciaAutoRealizadaMin);
               const cancelados = sessionCancelledClientCount(agendaBlockMembers(session, sessions));
+              const notePresentation = sessionNotePresentation(agendaBlockMembers(session, sessions));
               const todoPrueba = blockAllTrial(agendaBlockMembers(session, sessions));
               const estadoForColor = summary.estado === "cancelada" ? "cancelada" : todoPrueba
                 ? "prueba"
@@ -1538,8 +1540,9 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
                   horario={`${session.hora_inicio.slice(0, 5)} – ${session.hora_fin.slice(0, 5)}`}
                   plazas={groupCountLabel}
                   entrenador={session.trainer_id ? trainers.find((t) => t.id === session.trainer_id)?.nombre ?? null : null}
-                  nombres={nombresConPrueba}
-                  nota={session.incidencia}
+                  nombres={notePresentation.active.length ? nombresConPrueba : []}
+                  cancelados={notePresentation.cancelled.map((row) => ({ nombre: row.client_id ? clientMap.get(row.client_id)?.nombre ?? "Cliente" : markUnregistered(row.titulo ?? "Cliente"), incidencia: row.incidencia }))}
+                  nota={notePresentation.nota}
                 >
                 <div
                   data-session
