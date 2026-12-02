@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { strictEqual } from "node:assert";
-import { availableBookingPlaces, canBookWithQueue } from "./queue-capacity";
+import { availableBookingPlaces, canBookWithQueue, queueOfferCandidates } from "./queue-capacity";
 
 describe("priority of queued clients", () => {
   it("holds the only free place for one waiting or offered client", () => {
@@ -26,5 +26,18 @@ describe("priority of queued clients", () => {
   });
   it("does not give waiting clients an offer bypass", () => {
     strictEqual(canBookWithQueue(1, 0, 1, false), false);
+  });
+  it("offers both released places to the first two waiting clients", () => {
+    const entries = ["first", "second", "third"].map((id) => ({ id, estado: "en_cola" }));
+    strictEqual(queueOfferCandidates(entries, 2, 0).map((entry) => entry.id).join(","), "first,second");
+  });
+  it("retains existing offers and offers only the remaining free place", () => {
+    const entries = [{ id: "first", estado: "ofrecida" }, { id: "second", estado: "en_cola" }, { id: "third", estado: "en_cola" }];
+    strictEqual(queueOfferCandidates(entries, 2, 0).map((entry) => entry.id).join(","), "second");
+    strictEqual(queueOfferCandidates(entries, 2, 1).length, 0);
+  });
+  it("does not offer an occupied place or a terminal queue entry", () => {
+    strictEqual(queueOfferCandidates([{ estado: "en_cola" }], 1, 1).length, 0);
+    strictEqual(queueOfferCandidates([{ estado: "aceptada" }, { estado: "caducada" }], 2, 0).length, 0);
   });
 });

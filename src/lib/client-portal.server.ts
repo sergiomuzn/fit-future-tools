@@ -716,10 +716,9 @@ export async function addAttendeeToBlock(params: {
   const ocupadas = block.filter((r) => !!r.client_id).length;
   if (ocupadas >= capacidad) throw new Error("La clase está completa");
   if (block.some((r) => r.client_id === params.clientId)) throw new Error("Ya estás en esta clase");
-  if (params.bookedByUserId) {
-    const { assertQueueBooking } = await import("./cola-espera.server");
-    await assertQueueBooking(centroId, `${params.groupId}|${params.fecha}|${params.horaInicio}`, params.bookedByUserId, capacidad, ocupadas);
-  }
+  // Shared by portal and provider bookings; neither can take places held by the queue.
+  const { assertQueueBooking } = await import("./cola-espera.server");
+  await assertQueueBooking(centroId, `${params.groupId}|${params.fecha}|${params.horaInicio}`, params.bookedByUserId, capacidad, ocupadas);
 
   const template = block[0];
   const placeholder = block.find((r) => !r.client_id);

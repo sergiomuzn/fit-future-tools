@@ -14,7 +14,7 @@ import {
   type ColaConfig,
 } from "./cola-espera";
 import { formatDateShort } from "./utils";
-import { availableBookingPlaces, canBookWithQueue } from "./queue-capacity";
+import { availableBookingPlaces, canBookWithQueue, queueOfferCandidates } from "./queue-capacity";
 
 export interface ColaEntry {
   id: string;
@@ -53,12 +53,13 @@ function hoyIso(): string {
 
 async function activasDelCentro(centroId: string): Promise<ColaEntry[]> {
   const db = centroDb(centroId);
-  const { data } = await (db as any)
+  const { data, error } = await db
     .from("reserva_cola")
     .select("*")
     .in("estado", ["en_cola", "ofrecida"])
     .gte("fecha", hoyIso())
     .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
   return (data ?? []) as ColaEntry[];
 }
 
@@ -70,7 +71,7 @@ async function colaDeSesion(centroId: string, clave: string): Promise<ColaEntry[
 }
 
 /** Recheck the exact queue on the server; only its offered client owns a held place. */
-export async function assertQueueBooking(centroId: string, clave: string, userId: string, capacity: number, occupied: number): Promise<void> {
+export async function assertQueueBooking(centroId: string, clave: string, userId: string | null, capacity: number, occupied: number): Promise<void> {
   const entries = await colaDeSesion(centroId, clave);
   const mine = entries.find((entry) => entry.user_id === userId);
   if (mine?.estado === "en_cola") throw new Error("Debes esperar tu turno en la cola");
@@ -254,26 +255,23 @@ export async function ofrecerPlazaSiguiente(centroId: string, clave: string): Pr
 
   const [entries, info] = await Promise.all([colaDeSesion(centroId, clave), slotInfo(centroId, clave)]);
   if (!entries.length || !info) return;
-  const pending = entries.filter((entry) => entry.estado === "ofrecida").length;
-  const free = availableBookingPlaces(info.capacidad, info.ocupadas, pending);
-  const candidates = entries.filter((entry) => entry.estado === "en_cola").slice(0, free);
+  const candidates = queueOfferCandidates(entries, info.capacidad, info.ocupadas);
   for (const primero of candidates) {
-  const hayMasDetras = entries.indexOf(primero) < entries.length - 1;
-  const minutos = colaTiempoParaServicio(cfg, primero.servicio_slug);
-  const expira =
-    cfg.caducidadActiva && hayMasDetras && minutos > 0
-      ? new Date(Date.now() + minutos * 60_000).toISOString()
-      : null;
+    const hayMasDetras = entries.indexOf(primero) < entries.length - 1;
+    const minutos = colaTiempoParaServicio(cfg, primero.servicio_slug);
+    const expira =
+      cfg.caducidadActiva && hayMasDetras && minutos > 0
+        ? new Date(Date.now() + minutos * 60_000).toISOString()
+        : null;
 
-  const { data: offered, error } = await db
-    .from("reserva_cola")
-    .update({ estado: "ofrecida", ofrecida_at: new Date().toISOString(), expira_at: expira })
-    .eq("id", primero.id).eq("estado", "en_cola").select("id");
-  if (error) throw new Error(error.message);
-  if (!offered?.length) continue;
+    const { data: offered, error } = await db
+      .from("reserva_cola")
+      .update({ estado: "ofrecida", ofrecida_at: new Date().toISOString(), expira_at: expira })
+      .eq("id", primero.id).eq("estado", "en_cola").select("id");
+    if (error) throw new Error(error.message);
+    if (!offered?.length) continue;
 
-  await notificar(centroId, [
-    {
+    await notificar(centroId, [{
       userId: primero.user_id,
       tipo: "cola_plaza_libre",
       titulo: "Ha quedado una plaza libre",
@@ -281,8 +279,7 @@ export async function ofrecerPlazaSiguiente(centroId: string, clave: string): Pr
         expira ? ` · tienes ${colaTiempoLabel(minutos)} para confirmarla` : ""
       }`,
       sessionId: primero.id,
-    },
-  ]);
+    }]);
   }
 }
 
@@ -297,7 +294,10 @@ export async function procesarCaducidades(centroId: string): Promise<void> {
     .lt("expira_at", new Date().toISOString());
   const vencidas = (data ?? []) as ColaEntry[];
   for (const e of vencidas) {
-    await (db as any).from("reserva_cola").update({ estado: "caducada" }).eq("id", e.id);
+    const { data: expired, error } = await db.from("reserva_cola").update({ estado: "caducada" })
+      .eq("id", e.id).eq("estado", "ofrecida").lt("expira_at", new Date().toISOString()).select("id");
+    if (error) throw new Error(error.message);
+    if (!expired?.length) continue;
     await (db as any).from("notificaciones").delete().eq("session_id", e.id);
     await notificar(centroId, [
       {
@@ -509,8 +509,6 @@ export async function responderOferta(
         mensaje: e instanceof Error ? e.message : "Ya no hay plaza disponible",
       };
     }
-    await (db as any).from("reserva_cola").update({ estado: "aceptada" }).eq("id", entry.id);
-    await (db as any).from("notificaciones").delete().eq("session_id", entry.id);
     return { ok: true };
   }
 

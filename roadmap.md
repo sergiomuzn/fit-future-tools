@@ -1,7 +1,8 @@
 # Tareas
 
-- [ ] Corregir las plazas ofertadas descontando la cola activa y las ofertas pendientes, proteger también la reserva y permitir solo plazas sobrantes.
-- [ ] Verificar prioridad y confirmación con una y dos plazas sin alterar las reservas reales del 05/12/26.
+- [x] Descontar reservas y toda la cola activa de las plazas ofertadas; proteger también la reserva, la entrada en cola y las reservas externas; consumir las ofertas tras guardar y ofrecer varias plazas libres por orden.
+- [x] Verificar una plaza retenida, entrada en cola detrás de una oferta pendiente, reserva de una plaza sobrante y confirmación con lectura posterior; dos ofertas generadas con dos plazas libres; 32 pruebas correctas. Datos temporales eliminados, sin alterar la reserva real del 05/12/26 a las 09:15.
+- [x] Revisar código de Calendario/Mis reservas, listClases/listPropagatedHuecos, reservas de grupos/huecos/proveedores Wellhub-Claspass, entrada/salida/confirmación/rechazo/caducidad de cola, buzón, cancelación cliente/centro, eliminación de huecos, denegación pendiente, cron, propagación y horario de plantillas, y funciones de base de datos de estados/modalidad. El cálculo y las escrituras online fallaban; ahora comparten protección. Los demás conservan su flujo, aforo, permisos, ajustes y contabilidad.
 
 - [x] Corregir el texto y cancelar inmediatamente la reserva online al confirmar, conservando hueco, otros clientes y notas sin guardar; 51 pruebas correctas, flujo real en Día y Semana, aviso leído en el buzón y datos temporales eliminados.
 - [x] Revisar Día/Reservas (HuecoPanel), Semana/Mes (SessionDialog), guardado de clientes, notificaciones, portal del cliente, cola y funciones contables: ambos menús corregidos; los demás conservan su flujo, las reservas realizadas/canceladas quedan fuera de la nueva acción y no se cambian permisos ni ajustes.

@@ -7,3 +7,10 @@ export function availableBookingPlaces(capacity: number, occupied: number, queue
 export function canBookWithQueue(capacity: number, occupied: number, queueTotal: number, hasOffer: boolean): boolean {
   return occupied < capacity && (hasOffer || availableBookingPlaces(capacity, occupied, queueTotal) > 0);
 }
+
+/** Entries arrive in queue order; existing offers already hold one free place each. */
+export function queueOfferCandidates<T extends { estado: string }>(entries: T[], capacity: number, occupied: number): T[] {
+  const offers = entries.filter((entry) => entry.estado === "ofrecida").length;
+  return entries.filter((entry) => entry.estado === "en_cola")
+    .slice(0, availableBookingPlaces(capacity, occupied, offers));
+}
