@@ -45,16 +45,19 @@ export function BonoSelectContent({ catalogo, noneValue, noneLabel, itemLabel }:
         <SelectItem value={noneValue} className="whitespace-normal">{noneLabel ?? "Sin bono"}</SelectItem>
       )}
       {slugsOrdenados.map((slug) => {
-        const color = servicioColor(slug) ?? "#888888";
+        const color = servicioColor(slug) ?? "var(--muted-foreground)";
         return (
           <SelectGroup key={slug}>
             <SelectLabel className="flex items-center gap-2 text-xs uppercase tracking-wide text-foreground">
-              <span className="h-3.5 w-1 rounded-full shrink-0" style={{ backgroundColor: color }} />
+              <span aria-hidden="true" className="h-3.5 w-1 rounded-full shrink-0" style={{ backgroundColor: color }} />
               {nombreServicio.get(slug) ?? slug}
             </SelectLabel>
-            {grupos.get(slug)!.map((b) => (
+            {(grupos.get(slug) ?? []).map((b) => (
               <SelectItem key={b.id} value={b.id} className="whitespace-normal text-foreground/80">
-                {withModalidad(b, itemLabel ? itemLabel(b) : prettyBonoNombre(b.nombre))}
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true" className="h-3.5 w-1 shrink-0 rounded-full opacity-40" style={{ backgroundColor: color }} />
+                  <span>{withModalidad(b, itemLabel ? itemLabel(b) : prettyBonoNombre(b.nombre))}</span>
+                </span>
               </SelectItem>
             ))}
           </SelectGroup>
