@@ -30,5 +30,7 @@ export function sessionProtagonistPresentation<T extends NoteRow>(rows: readonly
   const protagonists = reserved.length ? reserved : queue.length || queueCount > 0 ? queue : partition.cancelled.filter(named);
   const kind = reserved.length ? "reservados" : queue.length || queueCount > 0 ? "cola" : protagonists.length ? "cancelados" : "vacia";
   const notes = (kind === "vacia" ? partition.active : protagonists).flatMap((row) => row.incidencia?.trim() ? [row.incidencia.trim()] : []);
-  return { ...partition, protagonists: protagonists.filter(named), kind, nota: [...new Set(notes)].join("\n") || null, noteOnlyReserved: kind === "reservados" && !reserved.some(named) };
+  const queueBadgeCount = kind === "reservados" ? Math.max(queueCount, queue.length) : 0;
+  const cancelledBadgeCount = kind === "reservados" || kind === "cola" ? partition.cancelled.filter(named).length : 0;
+  return { ...partition, protagonists: protagonists.filter(named), kind, nota: [...new Set(notes)].join("\n") || null, noteOnlyReserved: kind === "reservados" && !reserved.some(named), queueBadgeCount, cancelledBadgeCount };
 }

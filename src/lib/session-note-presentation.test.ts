@@ -65,3 +65,45 @@ test("a reserved-tab note without clients outranks Marta's cancellation without 
   deepStrictEqual(result.protagonists, []);
   strictEqual(result.cancelled[0]?.incidencia, "Cancela por dolor en el brazo");
 });
+
+test("a queue protagonist never repeats itself in a queue badge, including pending confirmation", () => {
+  const queue = { id: "preview", client_id: "Client Preview", estado: "reservada", booking_tipo: "cola", por_confirmar: true };
+  const result = sessionProtagonistPresentation([queue], 1);
+  strictEqual(result.kind, "cola");
+  strictEqual(result.queueBadgeCount, 0);
+  strictEqual(result.cancelledBadgeCount, 0);
+});
+
+test("queue protagonists show only the hidden cancellation count", () => {
+  const result = sessionProtagonistPresentation([ana], 1);
+  strictEqual(result.kind, "cola");
+  strictEqual(result.queueBadgeCount, 0);
+  strictEqual(result.cancelledBadgeCount, 1);
+});
+
+test("reserved protagonists show both lower-priority categories", () => {
+  const result = sessionProtagonistPresentation([ana, { id: "reserved", client_id: "Sergio", estado: "reservada" }], 2);
+  strictEqual(result.queueBadgeCount, 2);
+  strictEqual(result.cancelledBadgeCount, 1);
+});
+
+test("cancelled protagonists do not repeat themselves in a cancellation badge", () => {
+  const result = sessionProtagonistPresentation([ana, { ...ana, id: "second" }]);
+  strictEqual(result.kind, "cancelados");
+  strictEqual(result.queueBadgeCount, 0);
+  strictEqual(result.cancelledBadgeCount, 0);
+});
+
+test("a reserved note outranks queue and cancellations without counting as a client", () => {
+  const result = sessionProtagonistPresentation([ana, { id: "note", estado: "reservada", incidencia: "Material" }], 1);
+  strictEqual(result.noteOnlyReserved, true);
+  strictEqual(result.queueBadgeCount, 1);
+  strictEqual(result.cancelledBadgeCount, 1);
+  strictEqual(result.protagonists.length, 0);
+});
+
+test("queue rows count as hidden only when reservations lead", () => {
+  const queue = { id: "q", client_id: "Preview", estado: "reservada", __cola: true };
+  strictEqual(sessionProtagonistPresentation([queue]).queueBadgeCount, 0);
+  strictEqual(sessionProtagonistPresentation([queue, { id: "r", client_id: "Sergio", estado: "reservada" }]).queueBadgeCount, 1);
+});

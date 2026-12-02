@@ -1,6 +1,5 @@
 import { agendaPresentationMembers, agendaQueuePresentationMembers } from "@/lib/agenda-presentation-members";
 import { blockAllTrial } from "@/lib/session-trial";
-import { sessionCancelledBadgeCount } from "@/lib/session-cancelled-count";
 import { sessionProtagonistPresentation } from "@/lib/session-note-presentation";
 import { markUnregistered } from "@/lib/unregistered-client";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
@@ -284,7 +283,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                     const todoPrueba = blockAllTrial(agendaBlockMembers(session, sessions));
                     const blockColor = notePresentation.kind === "cola" || notePresentation.noteOnlyReserved ? "reservada" : notePresentation.kind === "cancelados" ? "cancelada" : todoPrueba ? "prueba" : summary.estado;
                     const fill = sessionFillColor(colores, { ...(session as any), servicio_slug: slug }, blockColor);
-                    const cancelados = sessionCancelledBadgeCount(presentationMembers, enCola);
+                    const { cancelledBadgeCount: cancelados, queueBadgeCount: colaIndicador } = notePresentation;
                     return (
                       <SessionSummaryHover
                         key={session.id}
@@ -311,7 +310,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                         title={`${session.hora_inicio.slice(0, 5)} ${abrev ? `${abrev} · ` : ""}(${places.label}) ${name}${notePresentation.nota && nombres.length ? ` · ${notePresentation.nota}` : ""}`}
                       >
                         {cancelados > 0 && <span aria-label={`${cancelados} cancelaciones`} title={`Cancelados: ${cancelados}`} className={cn("absolute right-1 bottom-0.5 rounded-sm bg-state-cancelada px-1 font-semibold text-state-cancelada-fg shadow-sm", colorCercaDeRojo(fill ?? (blockColor === "cancelada" ? estadoColorOf(colores, "cancelada") : null)) && "ring-1 ring-background")}>{cancelados}</span>}
-                        {enCola > 0 && <span aria-label={`${enCola} en cola`} className={cn("absolute bottom-0.5 rounded-sm bg-state-cola px-1 font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-6" : "right-1")}>{enCola}</span>}
+                        {colaIndicador > 0 && <span aria-label={`${colaIndicador} en cola`} className={cn("absolute bottom-0.5 rounded-sm bg-state-cola px-1 font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-6" : "right-1")}>{colaIndicador}</span>}
                         <div className="font-semibold">{session.hora_inicio.slice(0, 5)}</div>
                         {height > 22 && (
                           <div className="flex items-center gap-1 min-w-0">

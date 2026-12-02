@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Indicadores de cola/cancelados derivados de protagonistas en día, semana y mes; 34 pruebas correctas. Cliente Preview sin icono redundante en Día e Ilenia con contador de cancelación en Día/Semana verificados sin modificar reservas. La fila de cola de Preview no aparece en Semana/Mes y no se pudo comprobar visualmente allí.
+
 - [x] Descontar reservas y toda la cola activa de las plazas ofertadas; proteger también la reserva, la entrada en cola y las reservas externas; consumir las ofertas tras guardar y ofrecer varias plazas libres por orden.
 - [x] Verificar una plaza retenida, entrada en cola detrás de una oferta pendiente, reserva de una plaza sobrante y confirmación con lectura posterior; dos ofertas generadas con dos plazas libres; 32 pruebas correctas. Datos temporales eliminados, sin alterar la reserva real del 05/12/26 a las 09:15.
 - [x] Revisar código de Calendario/Mis reservas, listClases/listPropagatedHuecos, reservas de grupos/huecos/proveedores Wellhub-Claspass, entrada/salida/confirmación/rechazo/caducidad de cola, buzón, cancelación cliente/centro, eliminación de huecos, denegación pendiente, cron, propagación y horario de plantillas, y funciones de base de datos de estados/modalidad. El cálculo y las escrituras online fallaban; ahora comparten protección. Los demás conservan su flujo, aforo, permisos, ajustes y contabilidad.

@@ -1,7 +1,6 @@
 import { agendaPresentationMembers, agendaQueuePresentationMembers } from "@/lib/agenda-presentation-members";
 import { sessionClientBalance } from "@/lib/session-client-balance";
 import { markUnregistered } from "@/lib/unregistered-client";
-import { sessionCancelledBadgeCount } from "@/lib/session-cancelled-count";
 import { sessionProtagonistPresentation, sessionSharedNote } from "@/lib/session-note-presentation";
 import { SessionSummaryHover, type HoverName } from "./session-summary-hover";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1523,7 +1522,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               const isCanceladaNC = notePresentation.kind !== "cola" && !notePresentation.noteOnlyReserved && summary.estado === "cancelada" && summary.cancelled.every((row) => row.no_contabilizar);
               const isPorConfirmar = session.estado === "reservada" && (session as any).por_confirmar;
               const fill = sessionFillColor(colores, { ...(session as any), servicio_slug: servicioSlug }, estadoForColor);
-              const cancelados = sessionCancelledBadgeCount(presentationMembers, enCola);
+              const { cancelledBadgeCount: cancelados, queueBadgeCount: colaIndicador } = notePresentation;
               const blockBookings = session.slot_instance_id
                 ? sessions.filter((row) => row.slot_instance_id === session.slot_instance_id)
                 : members ?? [session];
@@ -1604,7 +1603,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
                     onClick={isUltraCompact ? undefined : (e) => e.stopPropagation()}
                   />
                   {cancelados > 0 && <span aria-label={`${cancelados} cancelaciones`} title={`Cancelados: ${cancelados}`} className={cn("absolute right-1 bottom-0.5 z-10 rounded-sm bg-state-cancelada px-1 text-[10px] font-semibold text-state-cancelada-fg shadow-sm", colorCercaDeRojo(fill ?? (estadoForColor === "cancelada" ? estadoColorOf(colores, "cancelada") : null)) && "ring-1 ring-background")}>{cancelados}</span>}
-                  {enCola > 0 && <span aria-label={`${enCola} en cola`} className={cn("absolute bottom-0.5 z-10 rounded-sm bg-state-cola px-1 text-[10px] font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-7" : "right-1")}>{enCola}</span>}
+                  {colaIndicador > 0 && <span aria-label={`${colaIndicador} en cola`} className={cn("absolute bottom-0.5 z-10 rounded-sm bg-state-cola px-1 text-[10px] font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-7" : "right-1")}>{colaIndicador}</span>}
                   {isCompact ? (
                     <div className={cn("flex items-center h-full", isUltraCompact ? "gap-1" : "gap-1.5")}>
                       <div className={cn("shrink-0 font-semibold leading-none", isUltraCompact ? "text-[9px]" : "text-[11px]")}>
