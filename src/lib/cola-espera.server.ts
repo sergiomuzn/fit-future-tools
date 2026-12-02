@@ -14,6 +14,7 @@ import {
   type ColaConfig,
 } from "./cola-espera";
 import { formatDateShort } from "./utils";
+import { availableBookingPlaces, canBookWithQueue } from "./queue-capacity";
 
 export interface ColaEntry {
   id: string;
@@ -59,6 +60,33 @@ async function activasDelCentro(centroId: string): Promise<ColaEntry[]> {
     .gte("fecha", hoyIso())
     .order("created_at", { ascending: true });
   return (data ?? []) as ColaEntry[];
+}
+
+async function colaDeSesion(centroId: string, clave: string): Promise<ColaEntry[]> {
+  const { data, error } = await centroDb(centroId).from("reserva_cola").select("*")
+    .eq("clave", clave).in("estado", ["en_cola", "ofrecida"]).order("created_at").order("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ColaEntry[];
+}
+
+/** Recheck the exact queue on the server; only its offered client owns a held place. */
+export async function assertQueueBooking(centroId: string, clave: string, userId: string, capacity: number, occupied: number): Promise<void> {
+  const entries = await colaDeSesion(centroId, clave);
+  const mine = entries.find((entry) => entry.user_id === userId);
+  if (mine?.estado === "en_cola") throw new Error("Debes esperar tu turno en la cola");
+  if (!canBookWithQueue(capacity, occupied, entries.length, mine?.estado === "ofrecida")) {
+    throw new Error("Las plazas libres están reservadas para los clientes en cola");
+  }
+}
+
+/** Consume an offer only after the reservation is saved, then advance remaining free places. */
+export async function completeQueueBooking(centroId: string, clave: string, userId: string): Promise<void> {
+  const db = centroDb(centroId);
+  const { data, error } = await db.from("reserva_cola").update({ estado: "aceptada", expira_at: null })
+    .eq("clave", clave).eq("user_id", userId).eq("estado", "ofrecida").select("id");
+  if (error) throw new Error(error.message);
+  for (const entry of data ?? []) await db.from("notificaciones").delete().eq("session_id", entry.id);
+  if (data?.length) await ofrecerPlazaSiguiente(centroId, clave);
 }
 
 /** Datos de la sesión referenciada por una clave del portal. */
@@ -218,37 +246,31 @@ async function notificar(
   await crearNotificaciones(items, centroId);
 }
 
-/**
- * Ofrece la plaza libre al primero de la cola. No hace nada si ya hay una
- * oferta viva o si la cola está vacía.
- */
+/** Offers each actually free place in queue order, retaining existing pending offers. */
 export async function ofrecerPlazaSiguiente(centroId: string, clave: string): Promise<void> {
   const db = centroDb(centroId);
   const cfg = await getColaConfig(centroId);
   if (!cfg.activa) return;
 
-  const { data } = await (db as any)
-    .from("reserva_cola")
-    .select("*")
-    .eq("clave", clave)
-    .in("estado", ["en_cola", "ofrecida"])
-    .order("created_at", { ascending: true });
-  const entries = (data ?? []) as ColaEntry[];
-  if (!entries.length) return;
-  if (entries.some((e) => e.estado === "ofrecida")) return;
-
-  const primero = entries[0]!;
-  const hayMasDetras = entries.length > 1;
+  const [entries, info] = await Promise.all([colaDeSesion(centroId, clave), slotInfo(centroId, clave)]);
+  if (!entries.length || !info) return;
+  const pending = entries.filter((entry) => entry.estado === "ofrecida").length;
+  const free = availableBookingPlaces(info.capacidad, info.ocupadas, pending);
+  const candidates = entries.filter((entry) => entry.estado === "en_cola").slice(0, free);
+  for (const primero of candidates) {
+  const hayMasDetras = entries.indexOf(primero) < entries.length - 1;
   const minutos = colaTiempoParaServicio(cfg, primero.servicio_slug);
   const expira =
     cfg.caducidadActiva && hayMasDetras && minutos > 0
       ? new Date(Date.now() + minutos * 60_000).toISOString()
       : null;
 
-  await (db as any)
+  const { data: offered, error } = await db
     .from("reserva_cola")
     .update({ estado: "ofrecida", ofrecida_at: new Date().toISOString(), expira_at: expira })
-    .eq("id", primero.id);
+    .eq("id", primero.id).eq("estado", "en_cola").select("id");
+  if (error) throw new Error(error.message);
+  if (!offered?.length) continue;
 
   await notificar(centroId, [
     {
@@ -261,6 +283,7 @@ export async function ofrecerPlazaSiguiente(centroId: string, clave: string): Pr
       sessionId: primero.id,
     },
   ]);
+  }
 }
 
 /** Caduca las ofertas vencidas y pasa el turno al siguiente de la cola. */
@@ -341,7 +364,10 @@ export async function apuntarseEnCola(
   if (info.userIds.includes(userId) || info.clientIds.includes(clientId)) {
     throw new Error("Ya tienes una reserva en esta sesión");
   }
-  if (info.ocupadas < info.capacidad) throw new Error("Todavía quedan plazas libres");
+  const activeQueue = await colaDeSesion(centroId, clave);
+  if (availableBookingPlaces(info.capacidad, info.ocupadas, activeQueue.length) > 0) {
+    throw new Error("Todavía quedan plazas libres");
+  }
 
   const { data: existentes } = await (db as any)
     .from("reserva_cola")

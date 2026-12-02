@@ -1,5 +1,8 @@
 # Tareas
 
+- [ ] Corregir las plazas ofertadas descontando la cola activa y las ofertas pendientes, proteger también la reserva y permitir solo plazas sobrantes.
+- [ ] Verificar prioridad y confirmación con una y dos plazas sin alterar las reservas reales del 05/12/26.
+
 - [x] Corregir el texto y cancelar inmediatamente la reserva online al confirmar, conservando hueco, otros clientes y notas sin guardar; 51 pruebas correctas, flujo real en Día y Semana, aviso leído en el buzón y datos temporales eliminados.
 - [x] Revisar Día/Reservas (HuecoPanel), Semana/Mes (SessionDialog), guardado de clientes, notificaciones, portal del cliente, cola y funciones contables: ambos menús corregidos; los demás conservan su flujo, las reservas realizadas/canceladas quedan fuera de la nueva acción y no se cambian permisos ni ajustes.
 

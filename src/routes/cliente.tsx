@@ -17,6 +17,7 @@ import {
 } from "@/lib/client-portal.functions";
 import { apuntarseCola, salirCola, responderCola } from "@/lib/cola-espera.functions";
 import { colaTiempoLabel } from "@/lib/cola-espera";
+import { availableBookingPlaces } from "@/lib/queue-capacity";
 import {
   getAvisosCancelacionCliente,
   ocultarAvisoCancelacion,
@@ -51,6 +52,8 @@ export const Route = createFileRoute("/cliente")({
       { name: "description", content: "Reserva y gestiona tus clases grupales en Tracli." },
       { property: "og:title", content: "Mis clases · Tracli" },
       { property: "og:description", content: "Reserva y gestiona tus clases grupales en Tracli." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   beforeLoad: async () => {
@@ -901,7 +904,7 @@ function ClaseCardImpl({
   colaBusy?: boolean;
   onCola?: (accion: ColaAccion) => void;
 }) {
-  const completa = clase.ocupadas >= clase.capacidad;
+  const completa = availableBookingPlaces(clase.capacidad, clase.ocupadas, clase.colaTotal) === 0;
   const fueraDePlazo = !clase.reservable;
   const comenzada = yaComenzo(clase.fecha, clase.horaInicio);
   const puedeCola = colaActiva && !!onCola && !clase.reservada && !clase.asistida && !comenzada;

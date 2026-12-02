@@ -321,7 +321,6 @@ async function enrichCola(clases: ClaseGrupal[], userId: string, centroId: strin
     "./cola-espera.server"
   );
   const cfg = await getColaConfig(centroId);
-  if (!cfg.activa) return;
   await procesarCaducidades(centroId);
   const { colaTiempoParaServicio } = await import("./cola-espera");
   const info = await colaInfoParaUsuario(centroId, userId);
@@ -694,7 +693,8 @@ export async function addAttendeeToBlock(params: {
   bookingTipo: BonoTipoCliente;
   porConfirmar?: boolean;
 }): Promise<string> {
-  const supabaseAdmin = centroDb(await getCentroIdOfRow("groups", params.groupId));
+  const centroId = await getCentroIdOfRow("groups", params.groupId);
+  const supabaseAdmin = centroDb(centroId);
   const { data: rows } = await supabaseAdmin
     .from("sessions")
     .select(
@@ -716,6 +716,10 @@ export async function addAttendeeToBlock(params: {
   const ocupadas = block.filter((r) => !!r.client_id).length;
   if (ocupadas >= capacidad) throw new Error("La clase está completa");
   if (block.some((r) => r.client_id === params.clientId)) throw new Error("Ya estás en esta clase");
+  if (params.bookedByUserId) {
+    const { assertQueueBooking } = await import("./cola-espera.server");
+    await assertQueueBooking(centroId, `${params.groupId}|${params.fecha}|${params.horaInicio}`, params.bookedByUserId, capacidad, ocupadas);
+  }
 
   const template = block[0];
   const placeholder = block.find((r) => !r.client_id);
@@ -853,6 +857,8 @@ async function bookHuecoForUser(
   if (rows.length >= Math.max(1, hueco.capacidad ?? 1)) {
     throw new Error("Este hueco está completo");
   }
+  const { assertQueueBooking } = await import("./cola-espera.server");
+  await assertQueueBooking(centroId, `hueco|${hueco.id}`, userId, Math.max(1, hueco.capacidad ?? 1), rows.length);
 
   const { parseConfirmacionReservas, requiereConfirmacion } = await import("./booking-confirmation");
   const { data: cfg } = await supabaseAdmin
@@ -931,8 +937,11 @@ export async function bookClassForUser(userId: string, key: string): Promise<voi
   const centroId = await getCentroIdForUser(userId);
   const supabaseAdmin = centroDb(centroId);
 
+  const { procesarCaducidades, completeQueueBooking } = await import("./cola-espera.server");
+  await procesarCaducidades(centroId);
   if (key.startsWith("hueco|")) {
     await bookHuecoForUser(userId, clientId, profile, key.slice("hueco|".length), centroId);
+    await completeQueueBooking(centroId, key, userId);
     return;
   }
 
@@ -979,6 +988,7 @@ export async function bookClassForUser(userId: string, key: string): Promise<voi
     ],
     centroId,
   );
+  await completeQueueBooking(centroId, key, userId);
 }
 
 export async function cancelBookingForUser(userId: string, sessionId: string): Promise<void> {
