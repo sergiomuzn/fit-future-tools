@@ -116,7 +116,8 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
         .select("id,client_id,clave")
         .gte("fecha", from)
         .lte("fecha", to)
-        .in("estado", ["en_cola", "ofrecida"]);
+        .in("estado", ["en_cola", "ofrecida"])
+        .order("created_at").order("id");
       return (data ?? []) as { id: string; client_id: string; clave: string }[];
     },
     refetchInterval: 1000,

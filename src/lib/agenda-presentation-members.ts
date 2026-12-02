@@ -52,8 +52,14 @@ export function sessionEditorMembers<T extends AgendaRow>(session: T, rows: read
 /** Add waiting clients only to display rows; they never reserve or persist a place. */
 export function agendaQueuePresentationMembers<T extends { id: string }>(session: T, members: readonly T[], queue: readonly { id: string; client_id: string }[]) {
   const seen = new Set(members.map((row) => row.id));
-  return [...members, ...queue.filter((row) => !seen.has(`cola-${row.id}`)).map((row) => ({
+  const order = new Map(queue.map((row, index) => [`cola-${row.id}`, index]));
+  const orderedMembers = members.map((row) => {
+    const position = order.get(row.id);
+    return position === undefined ? row : { ...row, __queueOrder: position };
+  });
+  return [...orderedMembers, ...queue.filter((row) => !seen.has(`cola-${row.id}`)).map((row) => ({
     ...session, id: `cola-${row.id}`, client_id: row.client_id, titulo: null,
     incidencia: null, estado: "reservada" as const, booking_tipo: "cola", __cola: true,
+    __queueOrder: order.get(`cola-${row.id}`) ?? Number.MAX_SAFE_INTEGER,
   }))];
 }

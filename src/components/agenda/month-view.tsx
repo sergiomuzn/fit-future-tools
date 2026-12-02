@@ -74,7 +74,7 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
   const { data: colaMes = [] } = useQuery({
     queryKey: ["reserva-cola-range", from, to],
     queryFn: async () => {
-      const { data, error } = await supabase.from("reserva_cola").select("id,client_id,clave").gte("fecha", from).lte("fecha", to).in("estado", ["en_cola", "ofrecida"]);
+      const { data, error } = await supabase.from("reserva_cola").select("id,client_id,clave").gte("fecha", from).lte("fecha", to).in("estado", ["en_cola", "ofrecida"]).order("created_at").order("id");
       if (error) throw error;
       return data ?? [];
     },

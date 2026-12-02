@@ -107,3 +107,22 @@ test("queue rows count as hidden only when reservations lead", () => {
   strictEqual(sessionProtagonistPresentation([queue]).queueBadgeCount, 0);
   strictEqual(sessionProtagonistPresentation([queue, { id: "r", client_id: "Sergio", estado: "reservada" }]).queueBadgeCount, 1);
 });
+
+test("only the first of two queue clients is a protagonist and the second contributes one badge", () => {
+  const first = { id: "first", client_id: "Preview", estado: "reservada", booking_tipo: "cola", __queueOrder: 0, incidencia: "Nota del primero" };
+  const second = { id: "second", client_id: "Sergio", estado: "reservada", booking_tipo: "cola", __queueOrder: 1, incidencia: "Nota del segundo" };
+  const result = sessionProtagonistPresentation([second, first], 2);
+  deepStrictEqual(result.protagonists, [first]);
+  strictEqual(result.queueBadgeCount, 1);
+  strictEqual(result.nota, "Nota del primero");
+});
+
+test("three queued clients show the first and a badge of two", () => {
+  const result = sessionProtagonistPresentation([
+    { id: "first", client_id: "Preview", booking_tipo: "cola", __queueOrder: 0 },
+    { id: "second", client_id: "Second", booking_tipo: "cola", __queueOrder: 1 },
+    { id: "third", client_id: "Third", booking_tipo: "cola", __queueOrder: 2 },
+  ], 3);
+  deepStrictEqual(result.protagonists.map(row => row.client_id), ["Preview"]);
+  strictEqual(result.queueBadgeCount, 2);
+});

@@ -38,7 +38,19 @@ test("waiting clients lead over cancellation without occupying reserved places",
 
 test("an offered queue client is not duplicated by waiting presentation rows", () => {
   const offered = { id: "cola-waiting", client_id: "Queue client", estado: "reservada", booking_tipo: "cola" };
-  deepStrictEqual(agendaQueuePresentationMembers(offered, [offered], [{ id: "waiting", client_id: "Queue client" }]), [offered]);
+  deepStrictEqual(agendaQueuePresentationMembers(offered, [offered], [{ id: "waiting", client_id: "Queue client" }]), [{ ...offered, __queueOrder: 0 }]);
+});
+
+test("the first queue client alone leads while the second is counted without reserving places", () => {
+  const offered = { id: "cola-first", client_id: "Cliente Preview", estado: "reservada", booking_tipo: "cola", por_confirmar: true };
+  const rows = agendaQueuePresentationMembers(offered, [offered], [
+    { id: "first", client_id: "Cliente Preview" },
+    { id: "second", client_id: "Sergio" },
+  ]);
+  const result = sessionProtagonistPresentation(rows, 2);
+  deepStrictEqual(result.protagonists.map(row => row.client_id), ["Cliente Preview"]);
+  deepStrictEqual(result.queueBadgeCount, 1);
+  deepStrictEqual(reservedSessionPlaces(rows), 0);
 });
 
 test("opening Marta's cancellation finds Sergio or the reserved-note carrier without merging another session", () => {

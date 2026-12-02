@@ -344,7 +344,8 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
         .from("reserva_cola")
         .select("id,client_id,clave")
         .eq("fecha", isoDate)
-        .in("estado", ["en_cola", "ofrecida"]);
+        .in("estado", ["en_cola", "ofrecida"])
+        .order("created_at").order("id");
       return (data ?? []) as { id: string; client_id: string; clave: string }[];
     },
     refetchInterval: 1000,

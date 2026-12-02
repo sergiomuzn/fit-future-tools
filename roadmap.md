@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Mostrar solo el primero de la cola y contar únicamente a quienes esperan detrás, con orden estable por entrada; 37 pruebas correctas. Sesión real del 05/12/26 a las 10:00 verificada: Cliente Preview protagonista e indicador 1 por Sergio detrás, sin modificar reservas.
+
 - [x] Indicadores de cola/cancelados derivados de protagonistas en día, semana y mes; 34 pruebas correctas. Cliente Preview sin icono redundante en Día e Ilenia con contador de cancelación en Día/Semana verificados sin modificar reservas. La fila de cola de Preview no aparece en Semana/Mes y no se pudo comprobar visualmente allí.
 
 - [x] Descontar reservas y toda la cola activa de las plazas ofertadas; proteger también la reserva, la entrada en cola y las reservas externas; consumir las ofertas tras guardar y ofrecer varias plazas libres por orden.

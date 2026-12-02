@@ -6,6 +6,7 @@ type NoteRow = {
   incidencia?: string | null;
   booking_tipo?: string | null;
   __cola?: boolean;
+  __queueOrder?: number;
 };
 
 /** Cancellation incidences never initialize a shared reservation note. */
@@ -26,11 +27,13 @@ export function sessionProtagonistPresentation<T extends NoteRow>(rows: readonly
   const named = (row: T) => !!(row.client_id || row.titulo?.trim());
   const queued = (row: T) => row.booking_tipo === "cola" || !!row.__cola;
   const reserved = partition.active.filter((row) => (named(row) || row.incidencia?.trim()) && !queued(row));
-  const queue = partition.active.filter((row) => named(row) && queued(row));
-  const protagonists = reserved.length ? reserved : queue.length || queueCount > 0 ? queue : partition.cancelled.filter(named);
+  const queue = partition.active.filter((row) => named(row) && queued(row))
+    .sort((a, b) => (a.__queueOrder ?? Number.MAX_SAFE_INTEGER) - (b.__queueOrder ?? Number.MAX_SAFE_INTEGER));
+  const protagonists = reserved.length ? reserved : queue.length || queueCount > 0 ? queue.slice(0, 1) : partition.cancelled.filter(named);
   const kind = reserved.length ? "reservados" : queue.length || queueCount > 0 ? "cola" : protagonists.length ? "cancelados" : "vacia";
   const notes = (kind === "vacia" ? partition.active : protagonists).flatMap((row) => row.incidencia?.trim() ? [row.incidencia.trim()] : []);
-  const queueBadgeCount = kind === "reservados" ? Math.max(queueCount, queue.length) : 0;
+  const queueTotal = Math.max(queueCount, queue.length);
+  const queueBadgeCount = kind === "reservados" ? queueTotal : kind === "cola" ? Math.max(0, queueTotal - 1) : 0;
   const cancelledBadgeCount = kind === "reservados" || kind === "cola" ? partition.cancelled.filter(named).length : 0;
   return { ...partition, protagonists: protagonists.filter(named), kind, nota: [...new Set(notes)].join("\n") || null, noteOnlyReserved: kind === "reservados" && !reserved.some(named), queueBadgeCount, cancelledBadgeCount };
 }
