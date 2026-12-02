@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Abrir el menú en Cola cuando haya clientes esperando y ningún reservado; cola por identidad exacta y cambios manuales de pestaña respetados. 43 pruebas correctas; sesión real de Cliente Preview del 05/12/26 a las 10:00 comprobada al abrir, cambiar pestaña y reabrir, sin modificar reservas.
+
 - [x] Mostrar solo el primero de la cola y contar únicamente a quienes esperan detrás, con orden estable por entrada; 37 pruebas correctas. Sesión real del 05/12/26 a las 10:00 verificada: Cliente Preview protagonista e indicador 1 por Sergio detrás, sin modificar reservas.
 
 - [x] Indicadores de cola/cancelados derivados de protagonistas en día, semana y mes; 34 pruebas correctas. Cliente Preview sin icono redundante en Día e Ilenia con contador de cancelación en Día/Semana verificados sin modificar reservas. La fila de cola de Preview no aparece en Semana/Mes y no se pudo comprobar visualmente allí.

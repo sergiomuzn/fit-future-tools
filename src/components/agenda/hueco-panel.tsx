@@ -1,6 +1,6 @@
 import { SessionClientStripe } from "@/components/clients/session-client-stripe";
 import { sessionSharedNote } from "@/lib/session-note-presentation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal, UserMinus, Ban, Pencil, FlaskConical } from "lucide-react";
 import { toast } from "sonner";
@@ -23,7 +23,8 @@ import { hhmm } from "@/lib/service-slots";
 import type { SlotInstance } from "@/lib/slot-propagation";
 import { cn, formatDateShort } from "@/lib/utils";
 import { activeTrainerOptions } from "@/lib/trainer-availability";
-import { canEditSessionPending } from "./online-booking";
+import { canEditSessionPending, normalizeQueueKey } from "./online-booking";
+import { sessionInitialTab, type SessionClientTab } from "./session-initial-tab";
 import { enterToSave } from "@/lib/enter-to-save";
 import { automaticSessionState, clientCancellationFields } from "@/lib/session-state";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -34,7 +35,7 @@ import { reservedSessionPlaces, sessionPlaces } from "@/lib/session-places";
 import { immediateOnlineRemoval } from "./remove-session-client";
 import { removeOnlineReservationNow } from "./cancel-online-reservation";
 
-type Pestana = "reservados" | "cola" | "cancelados";
+type Pestana = SessionClientTab;
 
 export interface PanelReserva {
   id: string;
@@ -82,6 +83,8 @@ interface Props {
   servicios?: { slug: string; nombre: string; capacidad_default: number | null }[];
   isNew?: boolean;
   reservas: PanelReserva[];
+  queueKey?: string | null;
+  queueCount?: number;
   estadoInicial?: SesionEstado;
   porConfirmarInicial?: boolean;
   notasIniciales?: string | null;
@@ -114,6 +117,8 @@ export function HuecoPanel({
   servicios = [],
   isNew = false,
   reservas,
+  queueKey = null,
+  queueCount = 0,
   estadoInicial,
   porConfirmarInicial = false,
   notasIniciales,
@@ -134,6 +139,11 @@ export function HuecoPanel({
   const fechaInst = inst?.fecha;
   const finInst = inst ? hhmm(inst.hora_fin) : "";
   const [tab, setTab] = useState<Pestana>("reservados");
+  const initialTabPending = useRef(true);
+  function chooseTab(next: Pestana) {
+    initialTabPending.current = false;
+    setTab(next);
+  }
   const [horaInicio, setHoraInicio] = useState("");
   const [horaFin, setHoraFin] = useState("");
   const [trainerId, setTrainerId] = useState<string | null>(null);
@@ -207,7 +217,8 @@ export function HuecoPanel({
 
   useEffect(() => {
     if (!inst) return;
-    setTab(estadoInicial === "cancelada" ? "cancelados" : "reservados");
+    initialTabPending.current = true;
+    setTab(sessionInitialTab(reservedSessionPlaces(reservas), queueCount, estadoInicial === "cancelada"));
     setPlazasOverride(plazasIniciales ?? null);
     setEditPlazas(false);
     setHoraInicio(hhmm(inst.hora_inicio));
@@ -230,18 +241,18 @@ export function HuecoPanel({
   }, [inst?.id, inst?.fecha]);
 
   const { data: extra } = useQuery({
-    queryKey: ["hueco-panel", inst?.id, inst?.fecha, inst?.hora_inicio, canceladasIds?.join(",")],
+    queryKey: ["hueco-panel", inst?.id, inst?.fecha, inst?.hora_inicio, canceladasIds?.join(","), queueKey],
     enabled: !!inst,
     staleTime: 0,
     refetchOnMount: "always",
     queryFn: async () => {
       if (!inst) return { cola: [], cancelados: [] };
       const [cola, canc] = await Promise.all([
-        (supabase as any).from("reserva_cola").select("id,client_id,hora_inicio,servicio_slug,estado,created_at").eq("fecha", inst.fecha).in("estado", ["en_cola", "ofrecida"]).order("created_at"),
+        supabase.from("reserva_cola").select("id,client_id,clave,estado,created_at").eq("fecha", inst.fecha).in("estado", ["en_cola", "ofrecida"]).order("created_at").order("id"),
         supabase.from("sessions").select("id,client_id,titulo,hora_inicio,servicio_slug,slot_instance_id,recurrencia_id,hora_fin,no_contabilizar,incidencia,clients(nombre)").eq("fecha", inst.fecha).eq("estado", "cancelada"),
       ]);
-      const colaRows = ((cola.data ?? []) as { id: string; client_id: string; hora_inicio: string; servicio_slug: string | null }[])
-        .filter((c) => hhmm(c.hora_inicio) === hhmm(inst.hora_inicio) && (!c.servicio_slug || c.servicio_slug === inst.servicio_slug));
+      const colaRows = (cola.data ?? [])
+        .filter((c) => queueKey !== null && normalizeQueueKey(c.clave) === queueKey);
       const nombres = new Map<string, string>();
       if (colaRows.length) {
         const { data } = await supabase.from("clients").select("id,nombre").in("id", colaRows.map((c) => c.client_id));
@@ -258,6 +269,12 @@ export function HuecoPanel({
       };
     },
   });
+
+  useEffect(() => {
+    if (!inst || !extra || !initialTabPending.current) return;
+    initialTabPending.current = false;
+    setTab(sessionInitialTab(reservedSessionPlaces(reservas), extra.cola.length, estadoInicial === "cancelada"));
+  }, [inst?.id, inst?.fecha, extra]);
 
   const capacidadServicio = Math.max(1, servicios.find((service) => service.slug === servicioSlug)?.capacidad_default ?? inst?.capacidad ?? 1);
   const capacidad = Math.max(1, plazasOverride ?? capacidadServicio);
@@ -286,7 +303,7 @@ export function HuecoPanel({
     };
     setRemovedIds((old) => [...new Set([...old, reserva.id])]);
     setDraftCancelled((old) => [...old.filter((c) => c.id !== reserva.id), cancellation]);
-    setTab("cancelados");
+    chooseTab("cancelados");
   }
   const listas: Record<Pestana, { id: string; clientId?: string | null; nombre: string; reserva?: PanelReserva; noContabilizar?: boolean; incidencia?: string | null }[]> = {
     reservados: reservasVisibles.map((r) => ({ id: r.id, clientId: r.client_id, nombre: r.clients?.nombre ?? r.titulo ?? "Cliente", unregistered: !r.client_id && !!r.titulo, reserva: r })),
@@ -301,7 +318,7 @@ export function HuecoPanel({
     const result = cancelDraftClient(pickerValues, draftCancelled, clientId, porConfirmar, behavior.cancelacionDefaultNoContabilizar, incidencia);
     setPickerValues(result.selected);
     setDraftCancelled(result.cancelled);
-    setTab("cancelados");
+    chooseTab("cancelados");
   }
 
   async function quitarSeleccion(clientId: string, row: number) {
@@ -452,7 +469,7 @@ export function HuecoPanel({
                           : null
                       : null;
                   return (
-                    <Button key={key} type="button" variant="ghost" onClick={() => setTab(key)} className={cn("h-9 rounded-none border-b-2 px-1 text-xs sm:px-3", tab === key ? "border-primary text-primary" : "border-transparent text-muted-foreground")}>
+                    <Button key={key} type="button" variant="ghost" aria-pressed={tab === key} onClick={() => chooseTab(key)} className={cn("h-9 rounded-none border-b-2 px-1 text-xs sm:px-3", tab === key ? "border-primary text-primary" : "border-transparent text-muted-foreground")}>
                       <span className="truncate">{label}</span>
                       <span style={relleno ? { backgroundColor: relleno } : undefined} className={cn("ml-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px]", relleno ? "text-primary-foreground" : tab === key ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>{count}</span>
                     </Button>

@@ -559,6 +559,7 @@ export function InstanciasView({ servicioSlug, view = "semana", date, paintServi
       {/* Panel del hueco */}
       <HuecoPanel
         inst={reservasDe}
+        queueKey={reservasDe ? `hueco|${reservasDe.id}` : null}
         servicioNombre={reservasDe ? nombreServicio(reservasDe.servicio_slug) : ""}
         color={reservasDe ? (servicioColor(reservasDe.servicio_slug) ?? "#888888") : "#888888"}
         trainerNombre={reservasDe?.trainer_id ? (trainers.find((t) => t.id === reservasDe.trainer_id)?.nombre ?? null) : null}

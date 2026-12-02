@@ -1688,6 +1688,8 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
             servicios={servicios}
             isNew={isNewPanel}
             reservas={activos.map((x) => ({ id: x.id, client_id: x.client_id, titulo: x.titulo, clients: x.client_id ? { nombre: clientMap.get(x.client_id)?.nombre ?? "Cliente" } : null, pending: !!x.por_confirmar, prueba: x.tipo === "prueba", online: !!(x as any).booked_by_user_id && (x as any).booking_tipo !== "centro" }))}
+            queueKey={ps ? sessionQueueKey(ps) : null}
+            queueCount={ps ? colaCounts.get(sessionQueueKey(ps) ?? "") ?? 0 : 0}
             estadoInicial={est}
             porConfirmarInicial={!!ps?.por_confirmar && !(ps as any)?.__cola}
             notasIniciales={ps?.incidencia}
