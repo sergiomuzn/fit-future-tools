@@ -3,7 +3,7 @@ import { isSelfBooking } from "@/components/agenda/online-booking";
 type Reservation = Parameters<typeof isSelfBooking>[0] & { por_confirmar?: boolean | null };
 
 export function requiresDeletionReason(rows: Reservation[]): boolean {
-  return rows.some((row) => isSelfBooking(row) && !row.por_confirmar && row.estado === "reservada");
+  return rows.some((row) => isSelfBooking(row) && row.estado === "reservada");
 }
 
 export function validCancellationReason(reason: string): boolean {
@@ -21,6 +21,11 @@ export function clientCancellationTitle(nombre?: string | null): string {
 
 /** Quién cerró la reserva: el centro o el propio cliente. */
 export type CancellationOrigin = "centro" | "cliente";
+
+/** An explicit centre deletion is a cancellation, including unconfirmed places. */
+export function cancellationNotificationType(pending: boolean, origin?: CancellationOrigin) {
+  return pending && origin !== "centro" ? "reserva_denegada" : "reserva_cancelada";
+}
 
 /** El cliente siempre recibe aviso; el texto depende de quién canceló. */
 export function cancellationNotice(origin: CancellationOrigin | undefined, donde: string, cuando: string) {

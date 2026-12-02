@@ -1006,17 +1006,6 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
   }
 
   async function requestDelete() {
-    // Si la sesión está pendiente de confirmar, eliminarla equivale a denegar
-    // la reserva del cliente: se avisa antes de continuar.
-    if (pendientesIds.length) {
-      const ok = await confirm({
-        title: "¿Eliminar una sesión pendiente de confirmar?",
-        description:
-          "Esta sesión está pendiente de confirmar. Si la eliminas, se denegará la reserva del cliente y recibirá un aviso.",
-        confirmText: "Eliminar y denegar",
-      });
-      if (!ok) return;
-    }
     if (isSeries) setDeleteAsk(true);
     else void doDelete("one");
   }
@@ -1034,12 +1023,12 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
     const deletionRows = scope === "future" ? [...filasReserva, ...futureSiblings] : filasReserva;
     let motivo = "";
     if (requiresDeletionReason(deletionRows as Session[])) {
-      const ok = await confirm({ title: "Justificar la eliminación", description: "Se cancelarán las reservas online confirmadas de esta sesión y se avisará a los clientes.", confirmText: "Eliminar", textInput: { label: "Motivo de la eliminación", required: true, onConfirm: (value) => { motivo = value.trim(); } } });
+      const ok = await confirm({ title: "Justificar la eliminación", description: "Se cancelarán las reservas de esta sesión, incluidas las pendientes de confirmar, y se avisará a los clientes con el motivo.", confirmText: "Eliminar", textInput: { label: "Motivo de la eliminación", required: true, onConfirm: (value) => { motivo = value.trim(); } } });
       if (!ok) return;
     }
-    const confirmedOnline = deletionRows.filter((row) => isSelfBooking(row as Session) && !row.por_confirmar && row.estado !== "cancelada");
-    if (confirmedOnline.length) {
-      try { for (let i = 0; i < confirmedOnline.length; i += 50) await notificarReservasCanceladas({ data: { sessionIds: confirmedOnline.slice(i, i + 50).map((row) => row.id), motivo } }); }
+    const onlineRows = deletionRows.filter((row) => isSelfBooking(row as Session) && row.estado !== "cancelada");
+    if (onlineRows.length) {
+      try { for (let i = 0; i < onlineRows.length; i += 50) await notificarReservasCanceladas({ data: { sessionIds: onlineRows.slice(i, i + 50).map((row) => row.id), motivo, origen: "centro" } }); }
       catch (error) { return toast.error(error instanceof Error ? error.message : "No se pudo enviar el motivo de la cancelación"); }
     }
     // Cerrar al instante: el borrado continúa en segundo plano.
@@ -1048,12 +1037,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
     const pendingDeletionIds = deletionRows.filter((row) => row.por_confirmar && isSelfBooking(row as Session)).map((row) => row.id);
     if (pendingDeletionIds.length) {
       quitarAvisosPendientes(pendingDeletionIds);
-      // Denegar primero para avisar al cliente y liberar la plaza a la cola.
-      await Promise.all(
-        pendingDeletionIds.map((id) =>
-          resolverReservaPendiente({ data: { sessionId: id, accion: "denegar" } }).catch(() => {}),
-        ),
-      );
+      // No denegar ni ofrecer al siguiente una sesión que se está eliminando.
       qc.invalidateQueries({ queryKey: ["notificaciones-pendientes"] });
       qc.invalidateQueries({ queryKey: ["notificaciones"] });
     }

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { notificarReservasCanceladas, ofrecerPlazasLiberadas } from "@/lib/notificaciones.functions";
+import { deleteSlotSession } from "@/lib/delete-slot-session.functions";
 import { useConfirm } from "@/components/confirm-dialog";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -314,12 +315,23 @@ export function InstanciasView({ servicioSlug, view = "semana", date, paintServi
     const { data: rows, error: readError } = await supabase.from("sessions").select("*").eq("slot_instance_id", inst.id);
     if (readError) return toast.error(readError.message);
     const online = (rows ?? []).filter((r) => isSelfBooking(r) && r.estado !== "cancelada");
+    const { data: queue, error: queueError } = await supabase.from("reserva_cola").select("id").eq("clave", `hueco|${inst.id}`).in("estado", ["en_cola", "ofrecida"]);
+    if (queueError) return toast.error(queueError.message);
+    const hasQueue = !!queue?.length;
     let motivo = "";
-    const ok = await confirm({ title: "¿Eliminar sesión?", description: online.length ? "La sesión se eliminará de Reservas y se avisará a los clientes que reservaron online." : "La sesión se eliminará de Reservas.", confirmText: "Eliminar", textInput: requiresDeletionReason(online) ? { label: "Motivo de la eliminación", required: true, onConfirm: (value) => { motivo = value.trim(); } } : undefined });
+    const ok = await confirm({ title: "¿Eliminar sesión?", description: online.length || hasQueue ? "La sesión se eliminará de Reservas y se avisará a los clientes, incluidos los pendientes de confirmar, con el motivo." : "La sesión se eliminará de Reservas.", confirmText: "Eliminar", textInput: hasQueue || requiresDeletionReason(online) ? { label: "Motivo de la eliminación", required: true, onConfirm: (value) => { motivo = value.trim(); } } : undefined });
     if (!ok) return;
+    if (hasQueue) {
+      try { await deleteSlotSession({ data: { slotInstanceId: inst.id, motivo } }); }
+      catch (error) { return toast.error(error instanceof Error ? error.message : "No se pudo eliminar la sesión"); }
+      setReservasDe(null);
+      invalidate();
+      toast.success("Sesión eliminada");
+      return;
+    }
     if (online.length) {
       try {
-        await notificarCanceladas({ data: { sessionIds: online.map((r) => r.id), motivo } });
+        await notificarCanceladas({ data: { sessionIds: online.map((r) => r.id), motivo, origen: "centro" } });
         const { error } = await supabase.from("sessions").delete().in("id", online.map((r) => r.id));
         if (error) throw error;
       } catch (error) { return toast.error(error instanceof Error ? error.message : "No se pudo cancelar la reserva"); }

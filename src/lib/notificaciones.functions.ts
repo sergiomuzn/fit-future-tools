@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { cancellationNotice, withCancellationReason } from "./centre-cancellation";
+import { cancellationNotice, cancellationNotificationType, withCancellationReason } from "./centre-cancellation";
 import { isSelfBooking } from "@/components/agenda/online-booking";
 
 /**
@@ -54,8 +54,8 @@ export const notificarReservasCanceladas = createServerFn({ method: "POST" })
       .map((r) => {
         const donde =
           (r.servicio_slug ? nombreServicio.get(r.servicio_slug) : null) ?? r.titulo ?? "tu sesión";
-        // Una reserva aún pendiente de confirmar se trata como denegada.
-        if (r.por_confirmar) {
+        // Eliminar por el centro no es denegar una solicitud ni una oferta de cola.
+        if (cancellationNotificationType(!!r.por_confirmar, data.origen) === "reserva_denegada") {
           const cuando = describeSesion(r.fecha, r.hora_inicio).replace(" · ", " a las ");
           return {
             userId: r.booked_by_user_id,

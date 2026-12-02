@@ -7,3 +7,4 @@
 - Save reserved-tab notes on an active empty carrier when only cancellations remain, linked by existing block identity or reemplaza_session_id; never append shared notes to cancellation incidences, and never count carriers as clients or attendance.
 - Preserve replacement identity through sessionReplacementId when reusing note carriers or adding attendees; editor reads follow exact links both ways, never matching unrelated sessions by time.
 - Open editors with the stored attendee row, not an automatic block display state, so a cancellation cannot become a reservation when saved.
+- Delete offered slot sessions through the authenticated exact-slot server action, withdrawing queue offers without advancing them; synthetic Agenda rows are not persisted session IDs.

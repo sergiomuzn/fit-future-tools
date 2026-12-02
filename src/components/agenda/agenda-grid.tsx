@@ -21,6 +21,7 @@ import { blockAllTrial } from "@/lib/session-trial";
 import { visibleAgendaSessions } from "./session-visibility";
 import { hasOnlineBookingDistinction, isSelfBooking, normalizeQueueKey, sessionQueueKey } from "./online-booking";
 import { requiresDeletionReason } from "@/lib/centre-cancellation";
+import { deleteSlotSession } from "@/lib/delete-slot-session.functions";
 import { clientRemovalAction, EMPTY_SESSION_CLIENT } from "./remove-session-client";
 import { commitAgendaRows, refreshAgenda, removeAgendaRows } from "@/lib/agenda-session-cache";
 import { useOnlineAgendaVisibility } from "./use-online-bookings";
@@ -1224,7 +1225,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
     setPanelSession(null);
     try {
       const portalIds = all.filter((row) => isPortalRow(row as Session)).map((row) => row.id as string);
-      for (let i = 0; i < portalIds.length; i += 50) await notificarReservasCanceladas({ data: { sessionIds: portalIds.slice(i, i + 50), motivo } });
+      for (let i = 0; i < portalIds.length; i += 50) await notificarReservasCanceladas({ data: { sessionIds: portalIds.slice(i, i + 50), motivo, origen: "centro" } });
       const ids = all.map((row) => row.id as string);
       if (ids.length) {
         removeAgendaRows(qc, ids);
@@ -1241,17 +1242,39 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
   }
 
   async function deletePanelSession(ps: Session) {
+    const offered = ps.slot_instance_id && sessions.some((row) => row.slot_instance_id === ps.slot_instance_id && (row as Session & { __cola?: boolean }).__cola);
+    if (offered && ps.slot_instance_id) {
+      let motivo = "";
+      const ok = await confirmPanel({ title: "¿Eliminar sesión?", description: "Se cancelará la sesión, incluida la plaza pendiente de confirmar, y se avisará a los clientes con el motivo.", confirmText: "Eliminar", textInput: { label: "Motivo de la eliminación", required: true, onConfirm: (value) => { motivo = value.trim(); } } });
+      if (!ok) return;
+      pendingPanelWrites.current += 1;
+      try {
+        const result = await deleteSlotSession({ data: { slotInstanceId: ps.slot_instance_id, motivo } });
+        removeAgendaRows(qc, [...result.deletedIds, ...sessions.filter((row) => row.slot_instance_id === ps.slot_instance_id).map((row) => row.id)]);
+        setPanelSession(null);
+        void qc.invalidateQueries({ queryKey: ["reserva-cola-dia"] });
+        void qc.invalidateQueries({ queryKey: ["notificaciones"] });
+        void qc.invalidateQueries({ queryKey: ["service_slot_instances"] });
+        void qc.invalidateQueries({ queryKey: ["slot-instances-day"] });
+        toast.success("Sesión eliminada");
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "No se pudo eliminar la sesión");
+      } finally {
+        pendingPanelWrites.current = Math.max(0, pendingPanelWrites.current - 1);
+        refreshAgenda(qc);
+      }
+      return;
+    }
     const ids = blockIds(ps.id);
     const block = sessions.filter((row) => ids.includes(row.id));
     const portalIds = block.filter((row) => row.estado !== "cancelada" && isPortalRow(row)).map((row) => row.id);
     let motivo = "";
-    // El aviso de denegación solo aplica a reservas online pendientes; si el
-    // centro marcó la sesión como "por confirmar" se elimina sin ese cuadro.
+    // Eliminar por el centro cancela también las reservas pendientes.
     const pendingIds = sessions.filter((row) => ids.includes(row.id) && row.por_confirmar && isSelfBooking(row)).map((row) => row.id);
     const ok = await confirmPanel({
       title: pendingIds.length ? "¿Eliminar una sesión pendiente de confirmar?" : "¿Eliminar sesión?",
       description: pendingIds.length
-        ? "Si eliminas esta sesión, se denegará la reserva pendiente y el cliente recibirá un aviso."
+        ? "Se cancelará la sesión y el cliente recibirá un aviso con el motivo, aunque aún no haya confirmado."
         : "La sesión se eliminará de la agenda.",
       confirmText: "Eliminar",
       textInput: requiresDeletionReason(block) ? { label: "Motivo de la eliminación", required: true, onConfirm: (value) => { motivo = value.trim(); } } : undefined,
@@ -1263,11 +1286,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
     removeAgendaRows(qc, ids);
     setPanelSession(null);
     try {
-    if (pendingIds.length) {
-      await Promise.all(pendingIds.map((id) => resolverReservaPendiente({ data: { sessionId: id, accion: "denegar" } }).catch(() => {})));
-    }
-    const confirmedIds = portalIds.filter((id) => !pendingIds.includes(id));
-    if (confirmedIds.length) await notificarReservasCanceladas({ data: { sessionIds: confirmedIds, motivo } });
+    for (let i = 0; i < portalIds.length; i += 50) await notificarReservasCanceladas({ data: { sessionIds: portalIds.slice(i, i + 50), motivo, origen: "centro" } });
     const { error } = await supabase.from("sessions").delete().in("id", ids);
     if (error) {
       commitAgendaRows(qc, removed);
@@ -1689,7 +1708,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               finally { pendingPanelWrites.current = Math.max(0, pendingPanelWrites.current - 1); }
             }}
             onDeleteFuture={!isNewPanel && ps && !(ps as any).__cola && ps.recurrencia_id && futureSeries ? () => { void deleteFutureSessions(ps); } : undefined}
-            onDelete={isNewPanel || (ps as any)?.__cola ? undefined : () => { if (ps) void deletePanelSession(ps); }}
+            onDelete={isNewPanel ? undefined : () => { if (ps) void deletePanelSession(ps); }}
             onCancelarReserva={async (r, onRemoving) => {
               // Solo se pide confirmación cuando la reserva la hizo el cliente
               // desde su portal; las hechas por el centro se quitan directamente.
