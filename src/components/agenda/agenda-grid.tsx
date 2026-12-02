@@ -1709,15 +1709,6 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
             }}
             onDeleteFuture={!isNewPanel && ps && !(ps as any).__cola && ps.recurrencia_id && futureSeries ? () => { void deleteFutureSessions(ps); } : undefined}
             onDelete={isNewPanel ? undefined : () => { if (ps) void deletePanelSession(ps); }}
-            onCancelarReserva={async (r, onRemoving) => {
-              // Solo se pide confirmación cuando la reserva la hizo el cliente
-              // desde su portal; las hechas por el centro se quitan directamente.
-              if (r.online) {
-                const ok = await confirmPanel({ title: "Cancelar la reserva", description: `Se cancelará la sesión que ${r.clients?.nombre ?? "este cliente"} reservó de forma online.`, confirmText: "Cancelar reserva" });
-                if (!ok) return false;
-              }
-              return true;
-            }}
           />
         );
       })()}

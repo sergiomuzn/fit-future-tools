@@ -1,9 +1,18 @@
 import { describe, test } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
-import { clientRemovalAction, EMPTY_SESSION_CLIENT } from "./remove-session-client";
+import { clientRemovalAction, immediateOnlineRemoval, EMPTY_SESSION_CLIENT } from "./remove-session-client";
 import { reservedSessionPlaces } from "@/lib/session-places";
 
 describe("removing a client is not cancelling a session", () => {
+  test("online removal from a propagated session takes effect immediately", () => {
+    strictEqual(immediateOnlineRemoval(true, "slot"), true);
+  });
+  test("manual assignments in propagated sessions still wait for Save", () => {
+    strictEqual(immediateOnlineRemoval(false, "slot"), false);
+  });
+  test("online removal in a manual session keeps its existing draft workflow", () => {
+    strictEqual(immediateOnlineRemoval(true, null), false);
+  });
   test("last manual client leaves an empty session", () => {
     strictEqual(clientRemovalAction(false, 0), "clear");
   });

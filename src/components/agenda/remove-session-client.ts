@@ -4,6 +4,11 @@ export function clientRemovalAction(propagated: boolean, otherActiveClients: num
   return propagated || otherActiveClients > 0 || keepsCancellation ? "delete" : "clear";
 }
 
+/** Only explicit online-booking withdrawal in a propagated slot bypasses Save. */
+export function immediateOnlineRemoval(online: boolean, slotInstanceId?: string | null): boolean {
+  return online && !!slotInstanceId;
+}
+
 /** Removing an assignment does not change estado or any session configuration. */
 export const EMPTY_SESSION_CLIENT = {
   client_id: null,

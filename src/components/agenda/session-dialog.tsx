@@ -1,4 +1,6 @@
 import { saveReservedSessionNote } from "./save-reserved-session-note";
+import { removeOnlineReservationNow } from "./cancel-online-reservation";
+import { immediateOnlineRemoval } from "./remove-session-client";
 import { sessionReplacementId } from "@/lib/session-replacement";
 import { sessionEditorMembers } from "@/lib/agenda-presentation-members";
 import { newCancellationIncidence } from "@/lib/reserved-session-note";
@@ -374,7 +376,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
   function clientMenu(selectedId: string | null, row: Session | undefined, remove: () => void) {
     if (!selectedId) return null;
     const savedRow = row?.client_id === selectedId && row.estado !== "cancelada" && !cancelledIds.includes(row.id) ? row : undefined;
-    return <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label="Opciones del cliente" title="Opciones del cliente"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={async () => { if (savedRow && !(await confirmOnlineRemoval(savedRow))) return; remove(); }}><UserMinus />Quitar cliente</DropdownMenuItem>{!grupo && <DropdownMenuItem onSelect={() => setEsPrueba((v) => !v)}><FlaskConical />{esPrueba ? "Quitar Sesión de Prueba" : "Sesión de Prueba"}</DropdownMenuItem>}<DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onSelect={async () => {
+    return <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label="Opciones del cliente" title="Opciones del cliente"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={async () => { if (savedRow && !(await confirmOnlineRemoval(savedRow, true))) return; remove(); }}><UserMinus />Quitar cliente</DropdownMenuItem>{!grupo && <DropdownMenuItem onSelect={() => setEsPrueba((v) => !v)}><FlaskConical />{esPrueba ? "Quitar Sesión de Prueba" : "Sesión de Prueba"}</DropdownMenuItem>}<DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onSelect={async () => {
       if (savedRow) { await cancelarCliente(savedRow); return; }
       let note = "";
       const nombre = clientsForCancelled.find((c) => c.id === selectedId)?.nombre;
@@ -384,10 +386,24 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
       remove();
     }}><Ban />Cliente Cancela</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
   }
-  async function confirmOnlineRemoval(row: Session): Promise<boolean> {
+  async function confirmOnlineRemoval(row: Session, explicitRemoval = false): Promise<boolean> {
     if (!isSelfBooking(row)) return true;
     let motivo = "";
-    const ok = await confirm({ title: "¿Quitar a este cliente?", description: "Se cancelará la reserva que este cliente hizo de forma online y recibirá un aviso.", confirmText: "Quitar cliente", textInput: { label: "Motivo de la cancelación", required: true, onConfirm: (value) => { motivo = value.trim(); } } });
+    const name = clientsForCancelled.find((client) => client.id === row.client_id)?.nombre ?? "este cliente";
+    const ok = await confirm({ title: "Cancelar la reserva", description: `Se cancelará la reserva que ${name} hizo de forma online.`, confirmText: "Cancelar reserva", textInput: { label: "Motivo de la cancelación", required: true, onConfirm: (value) => { motivo = value.trim(); } } });
+    if (ok && explicitRemoval && immediateOnlineRemoval(true, row.slot_instance_id)) {
+      try {
+        await removeOnlineReservationNow(qc, row.id, motivo);
+        // Close this row-based editor once its stored anchor has been deleted;
+        // unlike slot-based panels it cannot save against a vanished booking.
+        onClose();
+        toast.success("Reserva cancelada");
+        return true;
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "No se pudo cancelar la reserva");
+        return false;
+      }
+    }
     if (ok) setRemovalReasons((old) => ({ ...old, [row.id]: motivo }));
     return ok;
   }

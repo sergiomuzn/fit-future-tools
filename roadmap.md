@@ -1,5 +1,8 @@
 # Tareas
 
+- [x] Corregir el texto y cancelar inmediatamente la reserva online al confirmar, conservando hueco, otros clientes y notas sin guardar; 51 pruebas correctas, flujo real en Día y Semana, aviso leído en el buzón y datos temporales eliminados.
+- [x] Revisar Día/Reservas (HuecoPanel), Semana/Mes (SessionDialog), guardado de clientes, notificaciones, portal del cliente, cola y funciones contables: ambos menús corregidos; los demás conservan su flujo, las reservas realizadas/canceladas quedan fuera de la nueva acción y no se cambian permisos ni ajustes.
+
 - [x] Permitir eliminar sesiones con plazas ofrecidas o reservas pendientes, exigir motivo y notificar cancelación por el centro; 41 pruebas correctas, eliminación real de dos sesiones temporales y aviso con motivo leído en el buzón, ofertas retiradas sin avanzar la cola y datos temporales eliminados.
 
 - [x] Corregir la pérdida del vínculo al añadir un cliente a una nota de Reservados sobre una cancelación; guardado y reapertura con cliente temporal registrado verificados en día, semana y mes, sin modificar sesiones reales ya realizadas; 84 pruebas correctas.

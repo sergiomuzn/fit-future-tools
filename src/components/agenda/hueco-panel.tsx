@@ -31,6 +31,8 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { cancelDraftClient, draftClientNames, resizeClientPickerRows, retainSessionEditorRows, type DraftCancellation } from "@/lib/session-draft-clients";
 import { clientCancellationTitle } from "@/lib/centre-cancellation";
 import { reservedSessionPlaces, sessionPlaces } from "@/lib/session-places";
+import { immediateOnlineRemoval } from "./remove-session-client";
+import { removeOnlineReservationNow } from "./cancel-online-reservation";
 
 type Pestana = "reservados" | "cola" | "cancelados";
 
@@ -98,7 +100,6 @@ interface Props {
   onDelete?: () => void;
   /** Elimina esta sesión y sus repeticiones posteriores. */
   onDeleteFuture?: () => void;
-  onCancelarReserva: (r: PanelReserva, onRemoving: () => void) => Promise<boolean | "deleted" | void>;
 }
 
 const NONE = "__none";
@@ -125,7 +126,6 @@ export function HuecoPanel({
   onSave,
   onDelete,
   onDeleteFuture,
-  onCancelarReserva,
 }: Props) {
   const qc = useQueryClient();
   const { horario, specialsMap, colores } = useCenterConfig();
@@ -156,6 +156,7 @@ export function HuecoPanel({
   const [servicioSlug, setServicioSlug] = useState("");
   const [perfilCliente, setPerfilCliente] = useState<Client | null>(null);
   const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const [immediatelyRemovedIds, setImmediatelyRemovedIds] = useState<string[]>([]);
   const [removalReasons, setRemovalReasons] = useState<Record<string, string>>({});
   const [pendientes, setPendientes] = useState<PanelReserva[]>([]);
   const [reservasSnapshot, setReservasSnapshot] = useState<{ key: string | null; rows: PanelReserva[] }>({ key: null, rows: [] });
@@ -170,14 +171,25 @@ export function HuecoPanel({
     const vigentes = source.map((r) => pendientes.find((x) => x.id === r.id) ?? r);
     return [...vigentes, ...pendientes.filter((p) => !source.some((r) => r.id === p.id))];
   }, [editorSnapshot.rows, pendientes]);
-  const reservasVisibles = reservasAll.filter((r) => !removedIds.includes(r.id));
+  const reservasVisibles = reservasAll.filter((r) => !removedIds.includes(r.id) && !immediatelyRemovedIds.includes(r.id));
   const puedeMarcarPorConfirmar = canEditSessionPending(estado, reservasVisibles.some((r) => r.online === true), porConfirmarInicial);
   async function quitarCliente(reserva: PanelReserva) {
-    // Confirmation is local; persistence belongs exclusively to Save.
+    // The explicit online withdrawal is immediate only for a propagated slot.
     if (reserva.online) {
       let reason = "";
-      const ok = await confirm({ title: "Cancelar la reserva", description: `Se cancelará la sesión que ${reserva.clients?.nombre ?? "este cliente"} reservó de forma online.`, confirmText: "Cancelar reserva", textInput: { label: "Motivo de la cancelación", required: true, onConfirm: (value) => { reason = value.trim(); } } });
+      const ok = await confirm({ title: "Cancelar la reserva", description: `Se cancelará la reserva que ${reserva.clients?.nombre ?? "este cliente"} hizo de forma online.`, confirmText: "Cancelar reserva", textInput: { label: "Motivo de la cancelación", required: true, onConfirm: (value) => { reason = value.trim(); } } });
       if (!ok) return;
+      if (immediateOnlineRemoval(true, slotInstanceId === null ? null : slotInstanceId ?? inst?.id) && !grupoManual) {
+        setSaving(true);
+        try {
+          await removeOnlineReservationNow(qc, reserva.id, reason);
+          setImmediatelyRemovedIds((old) => [...new Set([...old, reserva.id])]);
+          toast.success("Reserva cancelada");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "No se pudo cancelar la reserva");
+        } finally { setSaving(false); }
+        return;
+      }
       setRemovalReasons((old) => ({ ...old, [reserva.id]: reason }));
     }
     setRemovedIds((old) => [...new Set([...old, reserva.id])]);
@@ -212,6 +224,7 @@ export function HuecoPanel({
     setDraftCancelled([]);
     setNoContLocal({});
     setRemovedIds([]);
+    setImmediatelyRemovedIds([]);
     setRemovalReasons({});
     setPendientes([]);
   }, [inst?.id, inst?.fecha]);
