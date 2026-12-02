@@ -1,4 +1,5 @@
 import { agendaPresentationMembers, agendaQueuePresentationMembers } from "@/lib/agenda-presentation-members";
+import { sessionClientBalance } from "@/lib/session-client-balance";
 import { markUnregistered } from "@/lib/unregistered-client";
 import { sessionCancelledBadgeCount } from "@/lib/session-cancelled-count";
 import { sessionProtagonistPresentation, sessionSharedNote } from "@/lib/session-note-presentation";
@@ -449,21 +450,8 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
     }
     return m;
   }, [sessions]);
-  const catTipoMap = useMemo(
-    () => new Map<string, string>((catalogo as Array<{ id: string; tipo: string }>).map((c) => [c.id, c.tipo])),
-    [catalogo],
-  );
-
   const clientMap = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
   const trainerMap = useMemo(() => new Map(trainers.map((t) => [t.id, t])), [trainers]);
-  const bonoMap = useMemo(() => {
-    const m = new Map<string, ClientBono>();
-    for (const b of bonos) {
-      const existing = m.get(b.client_id);
-      if (!existing || (b.activo && !existing.activo)) m.set(b.client_id, b);
-    }
-    return m;
-  }, [bonos]);
 
   // Agrupar sesiones de grupo (mismo recurrencia_id + misma franja) en un solo bloque visual.
   const onlineVisible = useOnlineAgendaVisibility(sessions, isoDate, isoDate, servicioCapMap);
@@ -1429,7 +1417,6 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               const height = Math.max(rawHeight - V_GAP, 8);
               const client = session.client_id ? clientMap.get(session.client_id) : null;
               const trainer = session.trainer_id ? trainerMap.get(session.trainer_id) : null;
-              const bono = session.client_id ? bonoMap.get(session.client_id) : null;
               // Renovación: futura sin bono o con <= 1 sesión disponible
               // Consideramos "aún no realizada" durante los 15 min de gracia tras
               // el fin, para conservar el color de "renovación" en ese margen.
@@ -1438,12 +1425,9 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               const isFuture = endDate.getTime() + GRACE_MS_RENEW > Date.now();
               const clientNeedsRenewal = (clientId: string | null | undefined) => {
                 if (!clientId) return false;
-                const b = bonoMap.get(clientId);
-                if (catTipoMap.get(b?.bono_catalogo_id ?? "") === "gympass") return false;
-                if (!b) return true;
-                // Bono caducado a fecha de la sesión → hay que renovar
-                if (b.fecha_caducidad && b.fecha_caducidad < session.fecha) return true;
-                return b.sesiones_disponibles <= 1;
+                const slug = session.servicio_slug ?? groupMembers.get(session.id)?.find((m) => m.servicio_slug)?.servicio_slug ?? (session.ocupacion === 2 ? servicioGrupoSlug : "");
+                const balance = sessionClientBalance(true, clientId, bonos, catalogo, slug, session.fecha);
+                return balance === "Sin bono" || balance === "caducado" || (typeof balance === "number" && balance <= 1);
               };
 
               const renewalContext =
