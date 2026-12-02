@@ -645,6 +645,7 @@ function ClaseCard({
   colaActiva = false,
   colaBusy = false,
   onCola,
+  turno,
 }: {
   clase: ClaseGrupal;
   onBook: () => void;
@@ -654,6 +655,7 @@ function ClaseCard({
   colaActiva?: boolean;
   colaBusy?: boolean;
   onCola?: (accion: ColaAccion) => void;
+  turno?: string | null;
 }) {
   return (
     <ClaseCardImpl
@@ -665,8 +667,18 @@ function ClaseCard({
       colaActiva={colaActiva}
       colaBusy={colaBusy}
       onCola={onCola}
+      turno={turno}
     />
   );
+}
+
+/** «Sesión 2 de 2» cuando el mismo día hay varias sesiones independientes del mismo servicio a la misma hora. */
+function turnoMismaHora(lista: ClaseGrupal[], c: ClaseGrupal): string | null {
+  const iguales = lista.filter(
+    (o) => o.horaInicio === c.horaInicio && (o.servicioSlug ?? o.nombre) === (c.servicioSlug ?? c.nombre),
+  );
+  if (iguales.length < 2) return null;
+  return `Sesión ${iguales.indexOf(c) + 1} de ${iguales.length}`;
 }
 
 const MESES = [
@@ -878,6 +890,7 @@ function CalendarioClases({
             colaActiva={colaActiva}
             colaBusy={colaBusy === c.key}
             onCola={(accion) => onCola?.(c, accion)}
+            turno={turnoMismaHora(delDia, c)}
           />
         ))}
       </div>
@@ -894,6 +907,7 @@ function ClaseCardImpl({
   colaActiva = false,
   colaBusy = false,
   onCola,
+  turno = null,
 }: {
   clase: ClaseGrupal;
   onBook: () => void;
@@ -903,7 +917,12 @@ function ClaseCardImpl({
   colaActiva?: boolean;
   colaBusy?: boolean;
   onCola?: (accion: ColaAccion) => void;
+  turno?: string | null;
 }) {
+  // Las plazas guardadas para la cola cuentan como ocupadas para los demás clientes.
+  const ocupadasVisibles = clase.reservada || clase.colaEstado
+    ? clase.ocupadas
+    : clase.capacidad - availableBookingPlaces(clase.capacidad, clase.ocupadas, clase.colaTotal);
   const completa = availableBookingPlaces(clase.capacidad, clase.ocupadas, clase.colaTotal) === 0;
   const fueraDePlazo = !clase.reservable;
   const comenzada = yaComenzo(clase.fecha, clase.horaInicio);
@@ -935,12 +954,13 @@ function ClaseCardImpl({
           </p>
           <p className="text-xs text-muted-foreground">
             {clase.entrenador ? `Entrenador: ${clase.entrenador}` : "Entrenador por asignar"}
+            {turno ? ` · ${turno}` : ""}
           </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="rounded-full border bg-muted px-2.5 py-0.5 text-xs font-medium tabular-nums text-foreground">
-            {clase.ocupadas}/{clase.capacidad}
+            {Math.min(clase.capacidad, Math.max(clase.ocupadas, ocupadasVisibles))}/{clase.capacidad}
           </span>
           {puedeCola && ofrecida ? (
             <div className="flex items-center gap-2">
