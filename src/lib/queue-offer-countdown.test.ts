@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strictEqual } from "node:assert";
-import { queueOfferSecondsRemaining } from "./queue-offer-countdown";
+import { queueOfferHasDeadline, queueOfferSecondsRemaining } from "./queue-offer-countdown";
 
 test("an offered place retains the configured two hours from its stored deadline", () => {
   strictEqual(queueOfferSecondsRemaining("2026-12-03T21:02:00Z", Date.parse("2026-12-03T19:02:00Z")), 7200);
@@ -14,4 +14,13 @@ test("the confirmation window ends at the stored deadline and never becomes nega
 });
 test("an offer without expiry has no invented confirmation deadline", () => {
   strictEqual(queueOfferSecondsRemaining(null, Date.parse("2026-12-03T19:02:00Z")), null);
+});
+test("the first queued client without a confirmation deadline has no timer", () => {
+  strictEqual(queueOfferHasDeadline(null), false);
+  strictEqual(queueOfferHasDeadline(undefined), false);
+  strictEqual(queueOfferHasDeadline(""), false);
+});
+test("an offered client with a stored confirmation deadline retains the timer", () => {
+  strictEqual(queueOfferHasDeadline("2026-12-03T21:02:00Z"), true);
+  strictEqual(queueOfferHasDeadline("invalid"), false);
 });

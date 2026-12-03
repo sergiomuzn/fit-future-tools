@@ -1,4 +1,8 @@
 /** Presentation only: the stored offer deadline remains authoritative. */
+export function queueOfferHasDeadline(expiraAt: string | null | undefined): boolean {
+  return Boolean(expiraAt && Number.isFinite(Date.parse(expiraAt)));
+}
+
 export function queueOfferSecondsRemaining(expiraAt: string | null, now: number): number | null {
   if (!expiraAt) return null;
   const deadline = Date.parse(expiraAt);
