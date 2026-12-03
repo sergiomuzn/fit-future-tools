@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Pencil, Trash2 } from "lucide-react";
+import { trainerSessionUnits } from "@/lib/trainer-session-count";
 import { supabase, type Trainer, type Session } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,7 +72,7 @@ function EntrenadoresPage() {
 
   // Sólo se suman al entrenador las sesiones que cuentan como realizadas
   // (las canceladas dependen del ajuste Configuración → Funcionamiento).
-  const countByTrainer = sessions.reduce<Record<string, number>>((acc, s) => {
+  const countByTrainer = trainerSessionUnits(sessions, (s) => s.estado === "prueba" || sessionCountsAsTraining(s.estado, (s as any).no_contabilizar, behavior.canceladasCuentanModo)).reduce<Record<string, number>>((acc, s) => {
     const counts =
       s.estado === "prueba" ||
       sessionCountsAsTraining(s.estado, (s as any).no_contabilizar, behavior.canceladasCuentanModo);

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { trainerSessionUnits } from "@/lib/trainer-session-count";
 import { supabase, type Session, type Trainer, type Client, type ClientBono, type BonoCatalogo, type BonoTipo } from "@/lib/db";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
@@ -652,7 +653,7 @@ function ComparisonModule({ month, sessions: filteredSessions, totalSessions, tr
   const [metric, setMetric] = useState<Metric>("sesiones");
   const sourceSessions = metric === "sesiones" ? totalSessions : filteredSessions;
   const sessions = useMemo(() => metric === "porEntrenador"
-    ? sourceSessions.filter((s) => !s.trainer_id || trainerActiveOnDate(s.trainer_id, s.fecha, trainerHistory))
+    ? trainerSessionUnits(sourceSessions.filter((s) => !s.trainer_id || trainerActiveOnDate(s.trainer_id, s.fecha, trainerHistory)), countsAsTraining)
     : sourceSessions, [metric, sourceSessions, trainerHistory]);
   const [desglose, setDesglose] = useState<Desglose>("total");
   const [period, setPeriod] = useState<PeriodMode>("mesUnico");
@@ -747,7 +748,7 @@ function ComparisonModule({ month, sessions: filteredSessions, totalSessions, tr
     const monthSet = new Set(months);
     // Sesiones hechas por entrenador en los meses seleccionados (orden y filtro).
     const counts = new Map<string, number>();
-    for (const sess of sourceSessions) {
+    for (const sess of trainerSessionUnits(sourceSessions, (x) => x.estado !== "cancelada")) {
       if (!sess.trainer_id || sess.estado === "cancelada" || !monthSet.has(sess.fecha.slice(0, 7))) continue;
       counts.set(sess.trainer_id, (counts.get(sess.trainer_id) ?? 0) + 1);
     }
