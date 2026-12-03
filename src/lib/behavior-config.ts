@@ -168,7 +168,9 @@ export function sessionCountsAsTraining(
   estado: string,
   noContabilizar: boolean | null | undefined,
   modo: CanceladasModo = DEFAULT_BEHAVIOR_CONFIG.canceladasCuentanModo,
+  canceladaOnlineSinCargo = false,
 ): boolean {
+  if (canceladaOnlineSinCargo) return false;
   if (estado === "realizada") return true;
   if (estado === "cancelada") {
     if (modo === "siempre") return true;

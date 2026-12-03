@@ -4,6 +4,7 @@ export type CountableSession = {
   hora_fin: string;
   estado: string;
   no_contabilizar?: boolean | null;
+  cancelada_online_sin_cargo?: boolean;
   por_confirmar?: boolean | null;
   client_id?: string | null;
   group_id?: string | null;
@@ -15,7 +16,7 @@ export function hasAttendee(session: { client_id?: string | null; group_id?: str
 }
 
 export function countsInSessionTotal(session: CountableSession, now = new Date()): boolean {
-  if (session.por_confirmar || session.no_contabilizar) return false;
+  if (session.cancelada_online_sin_cargo || session.por_confirmar || session.no_contabilizar) return false;
   if (!hasAttendee(session)) return false;
   if (session.estado === "realizada" || session.estado === "cancelada") return true;
   // Legacy trial/renewal states do not identify completion: only count after end.

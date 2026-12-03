@@ -13,6 +13,7 @@ import {
   parseCancelacionPorServicio,
   cancelacionParaServicio,
   cancelaSinContabilizar,
+  onlineCancellationFields,
   type CancelacionConfig,
 } from "./cancelacion-antelacion";
 import type {
@@ -1013,38 +1014,13 @@ export async function cancelBookingForUser(userId: string, sessionId: string): P
     // El aviso deja de ser accionable en cuanto el cliente retira la solicitud.
     // Se elimina para que tampoco permanezca visible con botones obsoletos.
     await supabaseAdmin.from("notificaciones").delete().eq("session_id", sessionId);
-  } else if (!sinCargo) {
-    // Fuera de plazo: la sesión permanece en la agenda marcada como cancelada y
-    // se contabiliza (descuenta del bono) salvo que el centro la marque como
-    // "No contabilizar".
+  } else {
+    // Retain the exact attendee row for history; cancelled rows never occupy a place.
     const { error } = await supabaseAdmin
       .from("sessions")
-      .update({ estado: "cancelada", no_contabilizar: false, por_confirmar: false })
+      .update(onlineCancellationFields(sinCargo))
       .eq("id", sessionId);
     if (error) throw new Error(error.message);
-  } else if (!row.group_id) {
-    // Reserva de un hueco propagado: se elimina la sesión, el hueco vuelve a ofertarse.
-    const { error } = await supabaseAdmin.from("sessions").delete().eq("id", sessionId);
-    if (error) throw new Error(error.message);
-  } else {
-    const { count } = await supabaseAdmin
-      .from("sessions")
-      .select("id", { count: "exact", head: true })
-      .eq("group_id", row.group_id)
-      .eq("fecha", row.fecha)
-      .eq("hora_inicio", row.hora_inicio);
-
-    if ((count ?? 0) <= 1) {
-      // Mantener el bloque en la agenda como plaza libre.
-      const { error } = await supabaseAdmin
-        .from("sessions")
-        .update({ client_id: null, booked_by_user_id: null, booking_tipo: null })
-        .eq("id", sessionId);
-      if (error) throw new Error(error.message);
-    } else {
-      const { error } = await supabaseAdmin.from("sessions").delete().eq("id", sessionId);
-      if (error) throw new Error(error.message);
-    }
   }
 
   // Al liberarse la plaza se ofrece al primero de la cola de espera.

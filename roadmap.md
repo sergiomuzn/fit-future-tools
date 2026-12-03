@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Conservar cancelaciones online dentro de plazo y liberar plaza; protección permanente contra contabilización en datos, menús y contadores. 70 pruebas correctas; cancelación temporal real, lectura en Cancelados, Guardar/reabrir y bloqueo frente a edición directa verificados sin descontar bono. Datos temporales eliminados.
+
 - [x] Corregir el guardado desde Semana/Mes de reservas online de varias plazas sin recurrencia: 44 pruebas correctas; guardado real de nota y entrenador, reapertura con ambos clientes y cierre sin guardar verificados con reservas temporales eliminadas, sin avisos de cancelación.
 
 - [x] Abrir el menú en Cola cuando haya clientes esperando y ningún reservado; cola por identidad exacta y cambios manuales de pestaña respetados. 43 pruebas correctas; sesión real de Cliente Preview del 05/12/26 a las 10:00 comprobada al abrir, cambiar pestaña y reabrir, sin modificar reservas.

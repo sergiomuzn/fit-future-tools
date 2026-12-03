@@ -2,7 +2,7 @@
  * Antelación mínima con la que un cliente puede cancelar una reserva sin que
  * la sesión se le contabilice (se descuente del bono).
  *
- * - Si cancela con antelación suficiente: la reserva desaparece de la agenda.
+ * - Si cancela con antelación suficiente: la reserva permanece en Cancelados sin cargo.
  * - Si cancela por debajo de esa antelación: la sesión permanece en la agenda
  *   marcada como cancelada y se contabiliza (descuenta sesión del bono), salvo
  *   que el centro marque a mano la casilla "No contabilizar".
@@ -60,7 +60,7 @@ export function cancelacionParaServicio(
   servicioSlug?: string | null,
 ): number {
   if (servicioSlug && cfg.porServicio[servicioSlug] !== undefined) {
-    return cfg.porServicio[servicioSlug]!;
+    return cfg.porServicio[servicioSlug] ?? cfg.general;
   }
   return cfg.general;
 }
@@ -70,6 +70,17 @@ export function cancelaSinContabilizar(
   fecha: string,
   horaInicio: string,
   antelacionMin: number,
+  ahoraMin = nowMinutesMadrid(),
 ): boolean {
-  return sessionMinutes(fecha, horaInicio) - nowMinutesMadrid() >= antelacionMin;
+  return sessionMinutes(fecha, horaInicio) - ahoraMin >= antelacionMin;
+}
+
+/** Confirmed cancellations retain their attendee and exact slot identity. */
+export function onlineCancellationFields(sinCargo: boolean) {
+  return {
+    estado: "cancelada" as const,
+    no_contabilizar: sinCargo,
+    por_confirmar: false,
+    cancelada_online_sin_cargo: sinCargo,
+  };
 }

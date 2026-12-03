@@ -72,10 +72,10 @@ function EntrenadoresPage() {
 
   // Sólo se suman al entrenador las sesiones que cuentan como realizadas
   // (las canceladas dependen del ajuste Configuración → Funcionamiento).
-  const countByTrainer = trainerSessionUnits(sessions, (s) => s.estado === "prueba" || sessionCountsAsTraining(s.estado, (s as any).no_contabilizar, behavior.canceladasCuentanModo)).reduce<Record<string, number>>((acc, s) => {
+  const countByTrainer = trainerSessionUnits(sessions, (s) => s.estado === "prueba" || sessionCountsAsTraining(s.estado, (s as any).no_contabilizar, behavior.canceladasCuentanModo, s.cancelada_online_sin_cargo)).reduce<Record<string, number>>((acc, s) => {
     const counts =
       s.estado === "prueba" ||
-      sessionCountsAsTraining(s.estado, (s as any).no_contabilizar, behavior.canceladasCuentanModo);
+      sessionCountsAsTraining(s.estado, (s as any).no_contabilizar, behavior.canceladasCuentanModo, s.cancelada_online_sin_cargo);
     if (counts && s.trainer_id) acc[s.trainer_id] = (acc[s.trainer_id] ?? 0) + 1;
     return acc;
   }, {});

@@ -127,6 +127,13 @@
       "when": 1795533695333,
       "tag": "0017_remove_trial_placeholder_bono_on_contract",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796312583971,
+      "tag": "0018_retain_online_cancellations_without_charge",
+      "breakpoints": true
     }
   ]
 }

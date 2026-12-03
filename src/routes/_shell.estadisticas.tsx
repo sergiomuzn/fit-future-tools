@@ -66,7 +66,7 @@ function spacesFor(tipo: Session["tipo"]): number {
 // ajuste Configuración → Funcionamiento → Cancelaciones.
 function countsAsTraining(s: Session): boolean {
   if (!hasAttendee(s)) return false;
-  return sessionCountsAsTraining(s.estado, s.no_contabilizar, getBehaviorConfig().canceladasCuentanModo);
+  return sessionCountsAsTraining(s.estado, s.no_contabilizar, getBehaviorConfig().canceladasCuentanModo, s.cancelada_online_sin_cargo);
 }
 // Aplica la preferencia "Contabilizar grupales sin asistentes" del apartado
 // Configuración → Funcionamiento. Si está desactivada, las sesiones grupales

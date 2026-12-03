@@ -43,3 +43,5 @@
 - Choose the session-menu opening tab through sessionInitialTab using reserved client counts and exact normalized queue identity; apply late queue reads only before manual tab selection so refreshes never redirect an open editor.
 - Initialize SessionDialog attendee pickers once per opening from exact editor members via sessionClientPickerDraft, independent of stored occupancy/recurrence, and block Save until initialized; portal multi-place bookings may store occupancy 1 and must not be mistaken for removed clients.
 - Trainer and centre session totals collapse each shared class (slot, manual group block or group/date/time) into one unit via trainerSessionUnits; client bono debits and billing stay per attendee.
+
+- Retain confirmed online cancellations in their exact session row; persist immutable cancelada_online_sin_cargo with a BEFORE trigger enforcing cancellation and No contabilizar, and exclude this flag from all training counters regardless of cancellation mode, so later edits cannot charge timely cancellations.

@@ -29,6 +29,7 @@ export type Database = {
           sesiones_incluidas: number
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           caducidad_dias?: number | null
           caducidad_tipo?: string | null
@@ -69,36 +70,37 @@ export type Database = {
       }
       center_config: {
         Row: {
-          avisos: Json
+          avisos: NonNullable<Json>
           centro_id: string
-          colores: Json
-          email_centro: Json
-          horario_base: Json
+          colores: NonNullable<Json>
+          email_centro: NonNullable<Json>
+          horario_base: NonNullable<Json>
           id: boolean
           nombre: string
-          precios: Json
+          precios: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          avisos?: Json
+          avisos?: NonNullable<Json>
           centro_id?: string
-          colores?: Json
-          email_centro?: Json
-          horario_base?: Json
+          colores?: NonNullable<Json>
+          email_centro?: NonNullable<Json>
+          horario_base?: NonNullable<Json>
           id?: boolean
           nombre?: string
-          precios?: Json
+          precios?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
-          avisos?: Json
+          avisos?: NonNullable<Json>
           centro_id?: string
-          colores?: Json
-          email_centro?: Json
-          horario_base?: Json
+          colores?: NonNullable<Json>
+          email_centro?: NonNullable<Json>
+          horario_base?: NonNullable<Json>
           id?: boolean
           nombre?: string
-          precios?: Json
+          precios?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
@@ -113,7 +115,7 @@ export type Database = {
       }
       centros: {
         Row: {
-          configuracion_json: Json
+          configuracion_json: NonNullable<Json>
           created_at: string
           estado: string
           fecha_creacion: string
@@ -123,8 +125,9 @@ export type Database = {
           plan: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          configuracion_json?: Json
+          configuracion_json?: NonNullable<Json>
           created_at?: string
           estado?: string
           fecha_creacion?: string
@@ -135,7 +138,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          configuracion_json?: Json
+          configuracion_json?: NonNullable<Json>
           created_at?: string
           estado?: string
           fecha_creacion?: string
@@ -157,6 +160,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cancelacion_min: number
           centro_id?: string | null
@@ -206,6 +210,7 @@ export type Database = {
           ultimo_bono_nombre: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           bono_catalogo_id?: string | null
@@ -279,6 +284,7 @@ export type Database = {
           id: string
           tipo: Database["public"]["Enums"]["client_event_tipo"]
         }
+        ComputedFields: never
         Insert: {
           centro_id?: string
           client_id: string
@@ -330,6 +336,7 @@ export type Database = {
           used_at: string | null
           used_by: string | null
         }
+        ComputedFields: never
         Insert: {
           acceso?: string
           centro_id?: string
@@ -386,15 +393,16 @@ export type Database = {
           centro_id: string | null
           created_at: string
           email_activo: boolean
-          tipos: Json
+          tipos: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           centro_id?: string | null
           created_at?: string
           email_activo?: boolean
-          tipos?: Json
+          tipos?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
@@ -402,7 +410,7 @@ export type Database = {
           centro_id?: string | null
           created_at?: string
           email_activo?: boolean
-          tipos?: Json
+          tipos?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -430,6 +438,7 @@ export type Database = {
           nombre: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           acceso?: string
           activo?: boolean
@@ -494,6 +503,7 @@ export type Database = {
           sexo: string | null
           telefono: string | null
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           centro_id?: string
@@ -537,6 +547,7 @@ export type Database = {
           created_at: string
           group_id: string
         }
+        ComputedFields: never
         Insert: {
           centro_id?: string
           client_id: string
@@ -583,6 +594,7 @@ export type Database = {
           hora_inicio: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           centro_id?: string
           created_at?: string
@@ -630,6 +642,7 @@ export type Database = {
           notas: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           acceso_clientes?: boolean
           activo?: boolean
@@ -676,6 +689,7 @@ export type Database = {
           precio_cobrado: number
           sesiones_override: number | null
         }
+        ComputedFields: never
         Insert: {
           bono_catalogo_id?: string | null
           centro_id?: string
@@ -743,6 +757,7 @@ export type Database = {
           servicio_slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           centro_id?: string
           created_at?: string
@@ -785,6 +800,7 @@ export type Database = {
           titulo: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           centro_id?: string
           created_at?: string
@@ -838,6 +854,7 @@ export type Database = {
           servicio_slug: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           centro_id: string
           clave: string
@@ -903,6 +920,7 @@ export type Database = {
           trainer_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           capacidad?: number
@@ -972,6 +990,7 @@ export type Database = {
           trainer_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           capacidad?: number
@@ -1032,6 +1051,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           abreviatura?: string | null
           caducidad_dias?: number | null
@@ -1074,6 +1094,7 @@ export type Database = {
         Row: {
           booked_by_user_id: string | null
           booking_tipo: string | null
+          cancelada_online_sin_cargo: boolean
           centro_id: string
           client_id: string | null
           created_at: string
@@ -1098,9 +1119,11 @@ export type Database = {
           trainer_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           booked_by_user_id?: string | null
           booking_tipo?: string | null
+          cancelada_online_sin_cargo?: boolean
           centro_id?: string
           client_id?: string | null
           created_at?: string
@@ -1128,6 +1151,7 @@ export type Database = {
         Update: {
           booked_by_user_id?: string | null
           booking_tipo?: string | null
+          cancelada_online_sin_cargo?: boolean
           centro_id?: string
           client_id?: string | null
           created_at?: string
@@ -1203,15 +1227,16 @@ export type Database = {
           created_at: string
           id: string
           nombre: string
-          slots: Json
+          slots: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           centro_id?: string
           created_at?: string
           id?: string
           nombre: string
-          slots?: Json
+          slots?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -1219,7 +1244,7 @@ export type Database = {
           created_at?: string
           id?: string
           nombre?: string
-          slots?: Json
+          slots?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
@@ -1243,6 +1268,7 @@ export type Database = {
           tipo: Database["public"]["Enums"]["special_day_tipo"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           centro_id?: string
           created_at?: string
@@ -1279,6 +1305,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           centro_id?: string | null
           updated_at?: string
@@ -1304,6 +1331,7 @@ export type Database = {
           created_at: string
           email: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -1322,6 +1350,7 @@ export type Database = {
           id: string
           trainer_id: string
         }
+        ComputedFields: never
         Insert: {
           activo: boolean
           centro_id: string
@@ -1362,6 +1391,7 @@ export type Database = {
           iniciales: string
           nombre: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           centro_id?: string
@@ -1396,6 +1426,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           centro_id?: string | null
           created_at?: string
@@ -1442,22 +1473,22 @@ export type Database = {
         Args: { p_dias: number; p_inicio: string; p_tipo: string }
         Returns: string
       }
-      claim_superadmin: { Args: never; Returns: boolean }
+      claim_superadmin: { Args: Record<PropertyKey, never>; Returns: boolean }
       create_centro: {
         Args: { p_nombre: string; p_plan?: string }
         Returns: string
       }
       current_app_role: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_role"]
       }
       ensure_prueba_bono: {
         Args: { p_client: string; p_fecha: string }
         Returns: undefined
       }
-      get_aviso_umbral: { Args: never; Returns: number }
-      get_center_nombre: { Args: never; Returns: string }
-      get_my_centro_id: { Args: never; Returns: string }
+      get_aviso_umbral: { Args: Record<PropertyKey, never>; Returns: number }
+      get_center_nombre: { Args: Record<PropertyKey, never>; Returns: string }
+      get_my_centro_id: { Args: Record<PropertyKey, never>; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1466,9 +1497,12 @@ export type Database = {
         Returns: boolean
       }
       is_generic_pass_client: { Args: { _name: string }; Returns: boolean }
-      is_superadmin: { Args: never; Returns: boolean }
-      my_centro_estado: { Args: never; Returns: string }
-      notify_bonos_caducados: { Args: never; Returns: number }
+      is_superadmin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      my_centro_estado: { Args: Record<PropertyKey, never>; Returns: string }
+      notify_bonos_caducados: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       pick_bono_for_session: {
         Args: { p_client: string; p_for_restore?: boolean; p_servicio: string }
         Returns: string
@@ -1506,7 +1540,7 @@ export type Database = {
         }[]
       }
       superadmin_centros_overview: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           estado: string
           fecha_creacion: string
@@ -1518,7 +1552,10 @@ export type Database = {
           usuarios: number
         }[]
       }
-      superadmin_global_stats: { Args: never; Returns: Json }
+      superadmin_global_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       superadmin_set_centro_estado: {
         Args: { p_centro: string; p_estado: string }
         Returns: undefined

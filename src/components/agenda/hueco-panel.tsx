@@ -249,7 +249,7 @@ export function HuecoPanel({
       if (!inst) return { cola: [], cancelados: [] };
       const [cola, canc] = await Promise.all([
         supabase.from("reserva_cola").select("id,client_id,clave,estado,created_at").eq("fecha", inst.fecha).in("estado", ["en_cola", "ofrecida"]).order("created_at").order("id"),
-        supabase.from("sessions").select("id,client_id,titulo,hora_inicio,servicio_slug,slot_instance_id,recurrencia_id,hora_fin,no_contabilizar,incidencia,clients(nombre)").eq("fecha", inst.fecha).eq("estado", "cancelada"),
+        supabase.from("sessions").select("id,client_id,titulo,hora_inicio,servicio_slug,slot_instance_id,recurrencia_id,hora_fin,no_contabilizar,cancelada_online_sin_cargo,incidencia,clients(nombre)").eq("fecha", inst.fecha).eq("estado", "cancelada"),
       ]);
       const colaRows = (cola.data ?? [])
         .filter((c) => queueKey !== null && normalizeQueueKey(c.clave) === queueKey);
@@ -265,7 +265,7 @@ export function HuecoPanel({
       );
       return {
         cola: colaRows.map((c) => ({ id: c.id, clientId: c.client_id, nombre: nombres.get(c.client_id) ?? "Cliente" })),
-        cancelados: cancelados.map((s) => ({ id: s.id as string, clientId: s.client_id as string | null, nombre: (s.clients?.nombre ?? s.titulo ?? "Cliente") as string, noContabilizar: !!s.no_contabilizar, incidencia: s.incidencia as string | null })),
+        cancelados: cancelados.map((s) => ({ id: s.id as string, clientId: s.client_id as string | null, nombre: (s.clients?.nombre ?? s.titulo ?? "Cliente") as string, sinCargoOnline: !!s.cancelada_online_sin_cargo, noContabilizar: !!s.no_contabilizar, incidencia: s.incidencia as string | null })),
       };
     },
   });
@@ -305,7 +305,7 @@ export function HuecoPanel({
     setDraftCancelled((old) => [...old.filter((c) => c.id !== reserva.id), cancellation]);
     chooseTab("cancelados");
   }
-  const listas: Record<Pestana, { id: string; clientId?: string | null; nombre: string; reserva?: PanelReserva; noContabilizar?: boolean; incidencia?: string | null }[]> = {
+  const listas: Record<Pestana, { id: string; clientId?: string | null; nombre: string; reserva?: PanelReserva; noContabilizar?: boolean; sinCargoOnline?: boolean; incidencia?: string | null }[]> = {
     reservados: reservasVisibles.map((r) => ({ id: r.id, clientId: r.client_id, nombre: r.clients?.nombre ?? r.titulo ?? "Cliente", unregistered: !r.client_id && !!r.titulo, reserva: r })),
     cola: extra?.cola ?? [],
     cancelados: [...(isNew ? [] : extra?.cancelados ?? []).map((c) => ({ ...c, noContabilizar: noContLocal[c.id] ?? c.noContabilizar })), ...draftCancelled.map((c) => ({ id: c.id, clientId: c.clientId, nombre: allClients.find((client) => client.id === c.clientId)?.nombre ?? reservasAll.find((r) => r.id === c.sessionId)?.titulo ?? "Cliente", noContabilizar: c.noContabilizar, incidencia: c.incidencia ?? null }))],
@@ -517,6 +517,8 @@ export function HuecoPanel({
                       <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
                         <Checkbox
                           checked={!!item.noContabilizar}
+                          disabled={item.sinCargoOnline}
+                          title={item.sinCargoOnline ? "Cancelación online dentro de plazo: no se puede contabilizar" : undefined}
                           onCheckedChange={(value) => {
                             if (draftCancelled.some((c) => c.id === item.id)) setDraftCancelled((old) => old.map((c) => c.id === item.id ? { ...c, noContabilizar: !!value } : c));
                             else setNoContLocal((old) => ({ ...old, [item.id]: !!value }));
