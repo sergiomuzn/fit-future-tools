@@ -19,3 +19,7 @@ test("a counting row represents the class", () => {
   const rows = [{ ...base, id: "x", slot_instance_id: "s", c: false }, { ...base, id: "y", slot_instance_id: "s", c: true }];
   strictEqual(trainerSessionUnits(rows, (r) => r.c)[0].id, "y");
 });
+test("centre total equals the sum of trainer sessions for a group class", () => {
+  const rows = [1, 2, 3, 4, 5].map((n) => ({ ...base, id: `g${n}`, slot_instance_id: "s" }));
+  strictEqual(trainerSessionUnits([...rows, { ...base, id: "solo", hora_inicio: "12:00:00" }]).length, 2);
+});

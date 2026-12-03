@@ -280,7 +280,8 @@ function KpiPanel({ ym, onYmChange, sessions, totalSessions, clients, events, ho
   // Se lee la config para re-renderizar cuando cambia el criterio de canceladas.
   useBehaviorConfig();
   const realizadas = monthSessions.filter(countsAsTraining);
-  const totalMes = sessionsInMonthTotal(totalSessions, ym, now);
+  // Una clase compartida cuenta una vez en el total, como para el entrenador; los bonos siguen descontando por cliente.
+  const totalMes = sessionsInMonthTotal(trainerSessionUnits(totalSessions, (x) => countsInSessionTotal(x, now)), ym, now);
   const mananas = totalMes.filter((s) => hourOf(s.hora_inicio) < 14).length;
   const tardes = totalMes.length - mananas;
 
@@ -326,7 +327,7 @@ function KpiPanel({ ym, onYmChange, sessions, totalSessions, clients, events, ho
       label: "Entrenamientos totales",
       value: String(totalMes.length),
       hint: `${mananas} mañana · ${tardes} tarde`,
-      info: "Suma de las sesiones realizadas y canceladas contabilizadas del mes, de todos los servicios y también sin clientes. Incluye pruebas y renovaciones realizadas; si conservan ese estado, cuentan al terminar. Excluye las pendientes de confirmar y las marcadas como 'No contabilizar'. Se separan en mañana (inicio < 14:00) y tarde (inicio ≥ 14:00).",
+      info: "Suma de las sesiones realizadas y canceladas contabilizadas del mes (una clase con varios clientes cuenta como una sola sesión), de todos los servicios y también sin clientes. Incluye pruebas y renovaciones realizadas; si conservan ese estado, cuentan al terminar. Excluye las pendientes de confirmar y las marcadas como 'No contabilizar'. Se separan en mañana (inicio < 14:00) y tarde (inicio ≥ 14:00).",
     },
     {
       id: "ocupacion",
@@ -654,7 +655,9 @@ function ComparisonModule({ month, sessions: filteredSessions, totalSessions, tr
   const sourceSessions = metric === "sesiones" ? totalSessions : filteredSessions;
   const sessions = useMemo(() => metric === "porEntrenador"
     ? trainerSessionUnits(sourceSessions.filter((s) => !s.trainer_id || trainerActiveOnDate(s.trainer_id, s.fecha, trainerHistory)), countsAsTraining)
-    : sourceSessions, [metric, sourceSessions, trainerHistory]);
+    : metric === "sesiones"
+      ? trainerSessionUnits(sourceSessions, (x) => countsInSessionTotal(x))
+      : sourceSessions, [metric, sourceSessions, trainerHistory]);
   const [desglose, setDesglose] = useState<Desglose>("total");
   const [period, setPeriod] = useState<PeriodMode>("mesUnico");
   const [selectedTrainerIds, setSelectedTrainerIds] = useState<string[]>([]);
