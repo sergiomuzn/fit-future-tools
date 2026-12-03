@@ -1245,7 +1245,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
     const offered = ps.slot_instance_id && sessions.some((row) => row.slot_instance_id === ps.slot_instance_id && (row as Session & { __cola?: boolean }).__cola);
     if (offered && ps.slot_instance_id) {
       let motivo = "";
-      const ok = await confirmPanel({ title: "¿Eliminar sesión?", description: "Se cancelará la sesión, incluida la plaza pendiente de confirmar, y se avisará a los clientes con el motivo.", confirmText: "Eliminar", textInput: { label: "Motivo de la eliminación", required: true, onConfirm: (value) => { motivo = value.trim(); } } });
+      const ok = await confirmPanel({ title: "¿Eliminar sesión?", description: "Se cancelará la sesión, incluida la plaza pendiente de confirmar, y se avisará a los clientes con el motivo. Esta sesión no se ofrecerá para reservas ese día.", confirmText: "Eliminar", textInput: { label: "Motivo de la eliminación", required: true, onConfirm: (value) => { motivo = value.trim(); } } });
       if (!ok) return;
       pendingPanelWrites.current += 1;
       try {
@@ -1274,7 +1274,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
     const ok = await confirmPanel({
       title: pendingIds.length ? "¿Eliminar una sesión pendiente de confirmar?" : "¿Eliminar sesión?",
       description: pendingIds.length
-        ? "Se cancelará la sesión y el cliente recibirá un aviso con el motivo, aunque aún no haya confirmado."
+        ? "Se cancelará la sesión y el cliente recibirá un aviso con el motivo, aunque aún no haya confirmado. Esta sesión no se ofrecerá para reservas ese día."
         : "La sesión se eliminará de la agenda.",
       confirmText: "Eliminar",
       textInput: requiresDeletionReason(block) ? { label: "Motivo de la eliminación", required: true, onConfirm: (value) => { motivo = value.trim(); } } : undefined,
