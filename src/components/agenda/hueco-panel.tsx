@@ -503,9 +503,10 @@ export function HuecoPanel({
                   </div>
                 ) : (
                   <div key={item.id} className="relative rounded-md border bg-muted/35 px-3">
-                    <div className="flex min-h-10 items-center justify-between gap-3">
-                    {tab !== "cancelados" && <SessionClientStripe clientId={item.clientId} servicioSlug={servicioSlug} prueba={!!item.reserva && esPruebaReserva(item.reserva as PanelReserva)} fullHeight />}
-                    <button type="button" onClick={() => abrirPerfil(item.clientId)} className="truncate text-left text-sm font-medium hover:underline">{item.nombre}</button>
+                    <div className="flex min-h-10 items-center justify-between gap-2 py-1.5">
+                    {tab === "reservados" && <SessionClientStripe clientId={item.clientId} servicioSlug={servicioSlug} prueba={!!item.reserva && esPruebaReserva(item.reserva as PanelReserva)} fullHeight />}
+                    <button type="button" onClick={() => abrirPerfil(item.clientId)} className="min-w-0 break-words text-left text-sm font-medium hover:underline">{item.nombre}</button>
+                    {tab === "cola" && <QueueOfferStatus estado={item.estadoCola} expiraAt={item.expiraAt} />}
                     {"unregistered" in item && !!item.unregistered && <span className="shrink-0 rounded border border-dashed px-1 text-[10px] text-muted-foreground">No registrado</span>}
                     {tab === "reservados" && "reserva" in item && !!item.reserva && <DropdownMenu>
                       <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="ml-auto h-8 w-8 shrink-0" aria-label={`Opciones de ${item.nombre}`} title="Opciones del cliente"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
@@ -530,7 +531,6 @@ export function HuecoPanel({
                       </label>
                     )}
                     </div>
-                    {tab === "cola" && <QueueOfferStatus estado={item.estadoCola} expiraAt={item.expiraAt} />}
                     {tab === "cancelados" && item.incidencia?.trim() && <div className="border-t pb-2 pt-2 text-xs"><span className="font-medium text-muted-foreground">Incidencia</span><p className="mt-1 whitespace-pre-wrap break-words">{item.incidencia}</p></div>}
                   </div>
                 ))}

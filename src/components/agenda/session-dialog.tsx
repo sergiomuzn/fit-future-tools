@@ -1205,9 +1205,10 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
           {queueClients.length > 0 && <div className="space-y-2">
             <Label>En cola ({queueClients.length})</Label>
             {queueClients.map((row) => <div key={row.id} className="relative rounded-md border bg-muted/35 px-3">
-              <SessionClientStripe clientId={row.client_id} servicioSlug={servicioSlug} fullHeight />
-              <div className="min-h-10 py-2 text-sm font-medium">{row.clients?.nombre ?? "Cliente"}</div>
-              <QueueOfferStatus estado={row.estado} expiraAt={row.expira_at} />
+              <div className="flex min-h-10 items-center justify-between gap-2 py-1.5">
+                <span className="min-w-0 break-words text-sm font-medium">{row.clients?.nombre ?? "Cliente"}</span>
+                <QueueOfferStatus estado={row.estado} expiraAt={row.expira_at} />
+              </div>
             </div>)}
           </div>}
           {(cancelledRows.length > 0 || draftCancelled.length > 0) && <div className="space-y-2">
