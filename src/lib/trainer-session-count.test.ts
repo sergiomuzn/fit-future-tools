@@ -1,4 +1,4 @@
-import { test } from "bun:test";
+import { test } from "node:test";
 import { strictEqual } from "node:assert";
 import { trainerSessionUnits } from "./trainer-session-count";
 
