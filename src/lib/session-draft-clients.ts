@@ -14,6 +14,17 @@ export function retainSessionEditorRows<T>(snapshot: { key: string | null; rows:
   return snapshot.key === key ? snapshot : { key, rows: key === null ? [] : [...rows] };
 }
 
+/** Initialize every exact-block attendee, regardless of legacy occupancy/recurrence metadata. */
+export function sessionClientPickerDraft(rows: readonly { estado: string; client_id: string | null; titulo?: string | null }[], capacity: number) {
+  const active = rows.filter((row) => row.estado !== "cancelada");
+  const ids = active.map((row) => row.client_id).filter((id): id is string => !!id);
+  const names = active.filter((row) => !row.client_id && row.titulo?.trim()).map((row) => row.titulo?.trim() ?? "");
+  const size = Math.max(capacity, ids.length + names.length);
+  const clientIds: (string | null)[] = [...ids, ...Array.from({ length: size - ids.length }, () => null)];
+  const texts = Array.from({ length: size }, (_, index) => names[index - ids.length] ?? "");
+  return { clientIds, texts, firstName: ids.length === 0 ? texts[0] ?? "" : "" };
+}
+
 /** Resize free rows without moving a selected client into an earlier empty row. */
 export function resizeClientPickerRows(selected: (string | null)[], count: number) {
   const next = [...selected];

@@ -1,7 +1,33 @@
 import { test } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
-import { cancelDraftClient, draftClientNames, draftSessionMembers, sessionDraftChanges, sessionIncidenceEdits, resizeClientPickerRows, retainSessionEditorRows } from "./session-draft-clients";
+import { cancelDraftClient, draftClientNames, draftSessionMembers, sessionDraftChanges, sessionIncidenceEdits, resizeClientPickerRows, retainSessionEditorRows, sessionClientPickerDraft } from "./session-draft-clients";
 import { newCancellationIncidence } from "./reserved-session-note";
+
+test("saving a multi-place portal slot retains both bookings with occupancy 1 and no recurrence", () => {
+  const rows = ["cliente-uno", "cliente-dos"].map((client_id) => ({ id: client_id, client_id, estado: "reservada", ocupacion: 1, recurrencia_id: null }));
+  const draft = sessionClientPickerDraft(rows, 6);
+  deepStrictEqual(draft.clientIds, ["cliente-uno", "cliente-dos", null, null, null, null]);
+  const desired = new Set(draft.clientIds);
+  deepStrictEqual(rows.filter((row) => !desired.has(row.client_id)), []);
+});
+
+test("picker initialization preserves free names and excludes cancelled attendees", () => {
+  const draft = sessionClientPickerDraft([
+    { estado: "reservada", client_id: "cliente-uno" },
+    { estado: "reservada", client_id: null, titulo: "Nombre no registrado" },
+    { estado: "cancelada", client_id: "cliente-cancelado", titulo: "Cancelado" },
+  ], 3);
+  deepStrictEqual(draft.clientIds, ["cliente-uno", null, null]);
+  deepStrictEqual(draftClientNames(draft.clientIds, draft.texts), ["Nombre no registrado"]);
+});
+
+test("reopening another slot replaces the previous draft and initializes its free name", () => {
+  const old = sessionClientPickerDraft([{ estado: "reservada", client_id: "anterior" }], 2);
+  const next = sessionClientPickerDraft([{ estado: "reservada", client_id: null, titulo: "Nuevo nombre" }], 2);
+  deepStrictEqual(old.clientIds, ["anterior", null]);
+  deepStrictEqual(next.clientIds, [null, null]);
+  strictEqual(next.firstName, "Nuevo nombre");
+});
 
 test("an empty editor keeps Daniel only in the sixth row throughout cache refresh and save completion", () => {
   const initial = retainSessionEditorRows<{ client_id: string }>( { key: null, rows: [] }, "empty-session", []);

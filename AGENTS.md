@@ -41,3 +41,4 @@
 - Snapshot panel reservations until reopen; preserve empty picker rows so cache refreshes never duplicate or move draft clients.
 - Derive Agenda protagonists and badge counts from sessionProtagonistPresentation, carrying queue order from created_at/id queries through agendaQueuePresentationMembers, so all calendar views share display priority without altering booking or accounting.
 - Choose the session-menu opening tab through sessionInitialTab using reserved client counts and exact normalized queue identity; apply late queue reads only before manual tab selection so refreshes never redirect an open editor.
+- Initialize SessionDialog attendee pickers once per opening from exact editor members via sessionClientPickerDraft, independent of stored occupancy/recurrence, and block Save until initialized; portal multi-place bookings may store occupancy 1 and must not be mistaken for removed clients.

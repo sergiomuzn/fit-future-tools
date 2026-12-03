@@ -13,7 +13,7 @@ import { enterToSave } from "@/lib/enter-to-save";
 import { MoreHorizontal, Ban, UserMinus, FlaskConical } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { clientCancellationFields } from "@/lib/session-state";
-import { cancelDraftClient, draftClientNames, draftSessionMembers, sessionIncidenceEdits, type DraftCancellation } from "@/lib/session-draft-clients";
+import { cancelDraftClient, draftClientNames, draftSessionMembers, sessionIncidenceEdits, sessionClientPickerDraft, type DraftCancellation } from "@/lib/session-draft-clients";
 import { isOnlyClientCancellation } from "@/lib/session-scope-ask";
 import { commitAgendaRows } from "@/lib/agenda-session-cache";
 import { automaticSessionState } from "@/lib/session-state";
@@ -78,6 +78,8 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
   const [servicioSlug, setServicioSlug] = useState<string>("");
   const [groupClientIds, setGroupClientIds] = useState<(string | null)[]>([]);
   const [groupClientNames, setGroupClientNames] = useState<string[]>([]);
+  const [initializedSessionId, setInitializedSessionId] = useState<string | null>(null);
+  const initializedMembersRef = useRef<string | null>(null);
   const [repeatWeeks, setRepeatWeeks] = useState(0);
   const [horaInicio, setHoraInicio] = useState("");
   const [horaFin, setHoraFin] = useState("");
@@ -125,7 +127,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
   const isSeries = !isNew && !!recurrenciaId && futureSiblings.length > 0;
 
   // Fetch group members (same recurrencia_id + fecha + hora_inicio) when editing a group.
-  const { data: groupMembersData } = useQuery({
+  const { data: groupMembersData, isFetching: membersFetching } = useQuery({
     queryKey: ["group-members", session?.id, recurrenciaId, session?.fecha, session?.hora_inicio, session?.reemplaza_session_id],
     queryFn: async () => {
       if (!session?.id || !session.fecha) return [] as Session[];
@@ -202,6 +204,8 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
   // en el buscador; si se deja vacío se usa el nombre del servicio.
 
   useEffect(() => {
+    initializedMembersRef.current = null;
+    setInitializedSessionId(null);
     if (!open) return;
     setCancelledIds([]);
     setCancelledOverrides([]);
@@ -233,7 +237,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
     setPorConfirmar(!!(session as any)?.por_confirmar);
     // Al crear una sesión nueva los clientes siempre empiezan vacíos,
     // sin arrastrar los de la sesión editada anteriormente.
-    if (isNewSession) setGroupClientIds(session?.client_id ? [session.client_id] : []);
+    setGroupClientIds(session?.estado !== "cancelada" && session?.client_id ? [session.client_id] : []);
   }, [open, session]);
 
   useEffect(() => {
@@ -262,40 +266,20 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
 
   // Cuando llegan los miembros de la sesión desde BD, rellenar los pickers.
   useEffect(() => {
-    if (!open) return;
-    if (session?.ocupacion !== 2) {
-      const active = groupMembersData?.find((row) => row.estado !== "cancelada");
-      if (active) {
-        setClientId(active.client_id);
-        setNombreLibre(active.client_id ? "" : active.titulo ?? "");
-        setIncidencia(sessionSharedNote(active) ?? "");
-        setPickerResetKey((key) => key + 1);
-      }
-      return;
-    }
-    if (isNew) {
-      setGroupClientIds(session?.client_id ? [session.client_id] : []);
-      return;
-    }
-    if (!groupMembersData) return;
-    const ids = groupMembersData
-      .filter((m) => m.estado !== "cancelada" && !cancelledIds.includes(m.id))
-      .map((m) => m.client_id)
-      .filter((id): id is string => !!id);
-    const nombres = groupMembersData
-      .filter((m) => m.estado !== "cancelada" && !cancelledIds.includes(m.id) && !m.client_id && (m.titulo ?? "").trim())
-      .map((m) => (m.titulo ?? "").trim());
-    const padded: (string | null)[] = [...ids];
-    while (padded.length < ids.length + nombres.length || padded.length < plazas) padded.push(null);
-    const total = Math.max(plazas, ids.length + nombres.length);
-    setGroupClientIds(padded.slice(0, total));
-    // Los nombres escritos a mano ocupan los huecos libres tras los registrados.
-    const textos: string[] = Array.from({ length: total }, () => "");
-    nombres.forEach((n, k) => { textos[ids.length + k] = n; });
-    setNombreLibre(ids.length === 0 ? (textos[0] ?? "") : "");
-    setGroupClientNames(textos);
+    if (!open || isNew || !session?.id || membersFetching || !groupMembersData?.length || initializedMembersRef.current === session.id) return;
+    // The service determines the picker layout, not the stored ocupacion flag:
+    // portal slot bookings can have ocupacion=1 and no recurrence in a multi-place service.
+    const draft = sessionClientPickerDraft(groupMembersData, plazas);
+    const active = groupMembersData.find((row) => row.estado !== "cancelada");
+    setClientId(active?.client_id ?? null);
+    setIncidencia(sessionSharedNote(active) ?? "");
+    setGroupClientIds(draft.clientIds);
+    setNombreLibre(draft.firstName);
+    setGroupClientNames(draft.texts);
+    initializedMembersRef.current = session.id;
+    setInitializedSessionId(session.id);
     setPickerResetKey((key) => key + 1);
-  }, [open, isNew, session?.ocupacion, session?.client_id, groupMembersData]);
+  }, [open, isNew, session?.id, groupMembersData, membersFetching, plazas]);
 
 
   /** Nombres escritos a mano en huecos de grupo sin cliente registrado. */
@@ -467,6 +451,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
   }
 
   function requestSave() {
+    if (!isNew && initializedSessionId !== session?.id) return;
     if (isSeries && futureWouldChange() && !onlyClientCancellation()) {
       setScopeAsk(true);
     } else {
@@ -476,6 +461,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
 
   async function doSave(scope: "one" | "future") {
     if (!session) return;
+    if (!isNew && initializedSessionId !== session.id) return;
     if (!horaInicio || !horaFin || horaFin <= horaInicio) {
       toast.error("Revisa las horas de la sesión");
       return;
@@ -1251,7 +1237,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
         <DialogFooter className="gap-2">
           {!isNew && <Button variant="destructive" onClick={requestDelete}>Eliminar</Button>}
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button onClick={requestSave}>{isNew ? "Crear" : "Guardar"}</Button>
+          <Button onClick={requestSave} disabled={!isNew && initializedSessionId !== session?.id}>{isNew ? "Crear" : "Guardar"}</Button>
         </DialogFooter>
       </DialogContent>
       <AlertDialog open={scopeAsk} onOpenChange={setScopeAsk}>
