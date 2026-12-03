@@ -45,3 +45,4 @@
 - Trainer and centre session totals collapse each shared class (slot, manual group block or group/date/time) into one unit via trainerSessionUnits; client bono debits and billing stay per attendee.
 
 - Retain confirmed online cancellations in their exact session row; persist immutable cancelada_online_sin_cargo with a BEFORE trigger enforcing cancellation and No contabilizar, and exclude this flag from all training counters regardless of cancellation mode, so later edits cannot charge timely cancellations.
+- Display queue offers in both session editors with shared QueueOfferStatus using stored expira_at and read-only refresh; countdowns must never reset deadlines or change queue priority.

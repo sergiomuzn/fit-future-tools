@@ -1,4 +1,5 @@
 import { saveReservedSessionNote } from "./save-reserved-session-note";
+import { QueueOfferStatus } from "./queue-offer-status";
 import { removeOnlineReservationNow } from "./cancel-online-reservation";
 import { immediateOnlineRemoval } from "./remove-session-client";
 import { sessionReplacementId } from "@/lib/session-replacement";
@@ -45,7 +46,7 @@ import {
 import { useConfirm } from "@/components/confirm-dialog";
 import { formatDateShort } from "@/lib/utils";
 import { activeTrainerOptions } from "@/lib/trainer-availability";
-import { canEditSessionPending, isSelfBooking } from "./online-booking";
+import { canEditSessionPending, isSelfBooking, normalizeQueueKey, sessionQueueKey } from "./online-booking";
 import { clientCancellationTitle, requiresDeletionReason } from "@/lib/centre-cancellation";
 import {
   AlertDialog,
@@ -125,6 +126,23 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
     refetchOnMount: "always",
   });
   const isSeries = !isNew && !!recurrenciaId && futureSiblings.length > 0;
+
+  const queueKey = session ? sessionQueueKey(session as Session) : null;
+  const { data: queueClients = [] } = useQuery({
+    queryKey: ["session-editor-queue", session?.fecha, queueKey],
+    enabled: open && !!queueKey && !!session?.fecha,
+    staleTime: 0,
+    refetchInterval: 15_000,
+    queryFn: async () => {
+      if (!queueKey || !session?.fecha) return [];
+      const { data, error } = await supabase.from("reserva_cola")
+        .select("id,client_id,clave,estado,expira_at,clients(nombre)")
+        .eq("fecha", session.fecha).in("estado", ["en_cola", "ofrecida"])
+        .order("created_at").order("id");
+      if (error) throw error;
+      return (data ?? []).filter((row) => normalizeQueueKey(row.clave) === queueKey);
+    },
+  });
 
   // Fetch group members (same recurrencia_id + fecha + hora_inicio) when editing a group.
   const { data: groupMembersData, isFetching: membersFetching } = useQuery({
@@ -1184,6 +1202,14 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
           </div>
 
 
+          {queueClients.length > 0 && <div className="space-y-2">
+            <Label>En cola ({queueClients.length})</Label>
+            {queueClients.map((row) => <div key={row.id} className="relative rounded-md border bg-muted/35 px-3">
+              <SessionClientStripe clientId={row.client_id} servicioSlug={servicioSlug} fullHeight />
+              <div className="min-h-10 py-2 text-sm font-medium">{row.clients?.nombre ?? "Cliente"}</div>
+              <QueueOfferStatus estado={row.estado} expiraAt={row.expira_at} />
+            </div>)}
+          </div>}
           {(cancelledRows.length > 0 || draftCancelled.length > 0) && <div className="space-y-2">
             <Label>Cancelados ({cancelledRows.length + draftCancelled.length})</Label>
             {cancelledRows.map((row) => <div key={row.id} className="space-y-2 rounded-md border p-2 text-sm">

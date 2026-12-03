@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Mostrar pendiente de confirmar y temporizador por oferta de cola en ambos menús de sesión; 25 pruebas correctas. Cliente Preview del 05/12/26 a las 10:00 verificado en ordenador y móvil, contador descendente y segundo cliente sin temporizador; sin modificar reservas ni plazos. La oferta sin reserva no aparece en Semana/Mes, por lo que allí no se pudo verificar visualmente; el avance de cola conserva su funcionamiento existente.
+
 - [x] Conservar cancelaciones online dentro de plazo y liberar plaza; protección permanente contra contabilización en datos, menús y contadores. 70 pruebas correctas; cancelación temporal real, lectura en Cancelados, Guardar/reabrir y bloqueo frente a edición directa verificados sin descontar bono. Datos temporales eliminados.
 
 - [x] Corregir el guardado desde Semana/Mes de reservas online de varias plazas sin recurrencia: 44 pruebas correctas; guardado real de nota y entrenador, reapertura con ambos clientes y cierre sin guardar verificados con reservas temporales eliminadas, sin avisos de cancelación.

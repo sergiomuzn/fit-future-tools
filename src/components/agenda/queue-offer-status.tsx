@@ -1,0 +1,26 @@
+import { useEffect, useState } from "react";
+import { Timer } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { queueOfferCountdown, queueOfferSecondsRemaining } from "@/lib/queue-offer-countdown";
+
+export function QueueOfferStatus({ estado, expiraAt }: { estado?: string; expiraAt?: string | null }) {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    if (estado !== "ofrecida") return;
+    setNow(Date.now());
+    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [estado, expiraAt]);
+
+  if (estado !== "ofrecida") return null;
+  const remaining = now === null ? null : queueOfferSecondsRemaining(expiraAt ?? null, now);
+  return (
+    <div className="flex flex-wrap items-center gap-2 pb-2">
+      <Badge variant="outline" className="border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">Pendiente de confirmar</Badge>
+      <span role="timer" aria-label="Tiempo restante para confirmar" className="inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+        <Timer className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        {!expiraAt ? "Sin caducidad" : now === null ? "—" : remaining === 0 ? "Plazo agotado" : remaining === null ? "—" : queueOfferCountdown(remaining)}
+      </span>
+    </div>
+  );
+}

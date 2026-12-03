@@ -1,4 +1,5 @@
 import { SessionClientStripe } from "@/components/clients/session-client-stripe";
+import { QueueOfferStatus } from "./queue-offer-status";
 import { sessionSharedNote } from "@/lib/session-note-presentation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -245,10 +246,11 @@ export function HuecoPanel({
     enabled: !!inst,
     staleTime: 0,
     refetchOnMount: "always",
+    refetchInterval: 15_000,
     queryFn: async () => {
       if (!inst) return { cola: [], cancelados: [] };
       const [cola, canc] = await Promise.all([
-        supabase.from("reserva_cola").select("id,client_id,clave,estado,created_at").eq("fecha", inst.fecha).in("estado", ["en_cola", "ofrecida"]).order("created_at").order("id"),
+        supabase.from("reserva_cola").select("id,client_id,clave,estado,expira_at,created_at").eq("fecha", inst.fecha).in("estado", ["en_cola", "ofrecida"]).order("created_at").order("id"),
         supabase.from("sessions").select("id,client_id,titulo,hora_inicio,servicio_slug,slot_instance_id,recurrencia_id,hora_fin,no_contabilizar,cancelada_online_sin_cargo,incidencia,clients(nombre)").eq("fecha", inst.fecha).eq("estado", "cancelada"),
       ]);
       const colaRows = (cola.data ?? [])
@@ -264,7 +266,7 @@ export function HuecoPanel({
           : s.slot_instance_id ? s.slot_instance_id === inst.id : hhmm(s.hora_inicio) === hhmm(inst.hora_inicio) && s.servicio_slug === inst.servicio_slug,
       );
       return {
-        cola: colaRows.map((c) => ({ id: c.id, clientId: c.client_id, nombre: nombres.get(c.client_id) ?? "Cliente" })),
+        cola: colaRows.map((c) => ({ id: c.id, clientId: c.client_id, nombre: nombres.get(c.client_id) ?? "Cliente", estadoCola: c.estado, expiraAt: c.expira_at })),
         cancelados: cancelados.map((s) => ({ id: s.id as string, clientId: s.client_id as string | null, nombre: (s.clients?.nombre ?? s.titulo ?? "Cliente") as string, sinCargoOnline: !!s.cancelada_online_sin_cargo, noContabilizar: !!s.no_contabilizar, incidencia: s.incidencia as string | null })),
       };
     },
@@ -305,7 +307,7 @@ export function HuecoPanel({
     setDraftCancelled((old) => [...old.filter((c) => c.id !== reserva.id), cancellation]);
     chooseTab("cancelados");
   }
-  const listas: Record<Pestana, { id: string; clientId?: string | null; nombre: string; reserva?: PanelReserva; noContabilizar?: boolean; sinCargoOnline?: boolean; incidencia?: string | null }[]> = {
+  const listas: Record<Pestana, { id: string; clientId?: string | null; nombre: string; reserva?: PanelReserva; noContabilizar?: boolean; sinCargoOnline?: boolean; incidencia?: string | null; estadoCola?: string; expiraAt?: string | null }[]> = {
     reservados: reservasVisibles.map((r) => ({ id: r.id, clientId: r.client_id, nombre: r.clients?.nombre ?? r.titulo ?? "Cliente", unregistered: !r.client_id && !!r.titulo, reserva: r })),
     cola: extra?.cola ?? [],
     cancelados: [...(isNew ? [] : extra?.cancelados ?? []).map((c) => ({ ...c, noContabilizar: noContLocal[c.id] ?? c.noContabilizar })), ...draftCancelled.map((c) => ({ id: c.id, clientId: c.clientId, nombre: allClients.find((client) => client.id === c.clientId)?.nombre ?? reservasAll.find((r) => r.id === c.sessionId)?.titulo ?? "Cliente", noContabilizar: c.noContabilizar, incidencia: c.incidencia ?? null }))],
@@ -528,6 +530,7 @@ export function HuecoPanel({
                       </label>
                     )}
                     </div>
+                    {tab === "cola" && <QueueOfferStatus estado={item.estadoCola} expiraAt={item.expiraAt} />}
                     {tab === "cancelados" && item.incidencia?.trim() && <div className="border-t pb-2 pt-2 text-xs"><span className="font-medium text-muted-foreground">Incidencia</span><p className="mt-1 whitespace-pre-wrap break-words">{item.incidencia}</p></div>}
                   </div>
                 ))}
