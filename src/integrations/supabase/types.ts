@@ -1094,6 +1094,7 @@ export type Database = {
         Row: {
           booked_by_user_id: string | null
           booking_tipo: string | null
+          cancelada_online_at: string | null
           cancelada_online_sin_cargo: boolean
           centro_id: string
           client_id: string | null
@@ -1123,6 +1124,7 @@ export type Database = {
         Insert: {
           booked_by_user_id?: string | null
           booking_tipo?: string | null
+          cancelada_online_at?: string | null
           cancelada_online_sin_cargo?: boolean
           centro_id?: string
           client_id?: string | null
@@ -1151,6 +1153,7 @@ export type Database = {
         Update: {
           booked_by_user_id?: string | null
           booking_tipo?: string | null
+          cancelada_online_at?: string | null
           cancelada_online_sin_cargo?: boolean
           centro_id?: string
           client_id?: string | null

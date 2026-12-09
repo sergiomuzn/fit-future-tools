@@ -1,3 +1,4 @@
+import { OnlineCancellationTime } from "./online-cancellation-time";
 import { saveReservedSessionNote } from "./save-reserved-session-note";
 import { QueueOfferStatus } from "./queue-offer-status";
 import { removeOnlineReservationNow } from "./cancel-online-reservation";
@@ -1215,6 +1216,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
             <Label>Cancelados ({cancelledRows.length + draftCancelled.length})</Label>
             {cancelledRows.map((row) => <div key={row.id} className="space-y-2 rounded-md border p-2 text-sm">
               <div className="flex items-center justify-between gap-2"><span>{clientsForCancelled.find((c) => c.id === row.client_id)?.nombre ?? row.titulo ?? "Cliente"}</span><label className="flex items-center gap-2 text-xs"><Checkbox checked={!!row.no_contabilizar} disabled={row.cancelada_online_sin_cargo} title={row.cancelada_online_sin_cargo ? "Cancelación online dentro de plazo: no se puede contabilizar" : undefined} onCheckedChange={(v) => { setCancelledOverrides((old) => [...old.filter((r) => r.id !== row.id), { ...row, no_contabilizar: !!v }]); }} />No contabilizar</label></div>
+              <OnlineCancellationTime value={row.cancelada_online_at} />
               <Label htmlFor={`cancel-incidence-${row.id}`}>Incidencia</Label>
               <Textarea id={`cancel-incidence-${row.id}`} value={row.incidencia ?? ""} rows={2} onChange={(e) => setCancelledOverrides((old) => [...old.filter((r) => r.id !== row.id), { ...row, incidencia: e.target.value }])} />
             </div>)}

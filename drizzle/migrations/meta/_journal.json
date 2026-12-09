@@ -134,6 +134,13 @@
       "when": 1796312583971,
       "tag": "0018_retain_online_cancellations_without_charge",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796845962171,
+      "tag": "0019_online_cancellation_timestamp",
+      "breakpoints": true
     }
   ]
 }

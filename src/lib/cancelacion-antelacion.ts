@@ -76,11 +76,12 @@ export function cancelaSinContabilizar(
 }
 
 /** Confirmed cancellations retain their attendee and exact slot identity. */
-export function onlineCancellationFields(sinCargo: boolean) {
+export function onlineCancellationFields(sinCargo: boolean, cancelledAt = new Date().toISOString()) {
   return {
     estado: "cancelada" as const,
     no_contabilizar: sinCargo,
     por_confirmar: false,
     cancelada_online_sin_cargo: sinCargo,
+    cancelada_online_at: cancelledAt,
   };
 }

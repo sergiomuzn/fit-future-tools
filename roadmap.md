@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Registrar fecha/hora inmutable de cancelación online y mostrarla en Cancelados de ambos menús; 8 pruebas correctas y compilación sin errores. Agenda y menú abiertos sin cambiar reservas; no se hizo una cancelación real para verificar el recorrido completo.
+
 - [x] Alinear aviso y temporizador sin segundos a la derecha del cliente en cola; quitar franjas fuera de Reservados en ambos menús. Cliente Preview y Sergio comprobados en ordenador y móvil, sin franjas en Cola/Cancelados ni errores; 25 pruebas correctas, sin modificar reservas ni plazos.
 
 - [x] Mostrar pendiente de confirmar y temporizador por oferta de cola en ambos menús de sesión; 25 pruebas correctas. Cliente Preview del 05/12/26 a las 10:00 verificado en ordenador y móvil, contador descendente y segundo cliente sin temporizador; sin modificar reservas ni plazos. La oferta sin reserva no aparece en Semana/Mes, por lo que allí no se pudo verificar visualmente; el avance de cola conserva su funcionamiento existente.

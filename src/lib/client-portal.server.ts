@@ -1010,7 +1010,7 @@ async function keepGroupBlockOpen(db: ReturnType<typeof centroDb>, cancelledId: 
   const {
     id: _id, created_at: _c, updated_at: _u, client_id: _cl, booked_by_user_id: _b,
     booking_tipo: _t, estado: _e, no_contabilizar: _n, por_confirmar: _p,
-    cancelada_online_sin_cargo: _s, incidencia: _i, reemplaza_session_id: _r,
+    cancelada_online_sin_cargo: _s, cancelada_online_at: _at, incidencia: _i, reemplaza_session_id: _r,
     ...rest
   } = src as Record<string, unknown>;
   const { error } = await db.from("sessions").insert({

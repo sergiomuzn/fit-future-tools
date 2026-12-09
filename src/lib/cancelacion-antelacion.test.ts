@@ -9,7 +9,7 @@ import { availableBookingPlaces } from "./queue-capacity";
 test("online cancellation more than the configured two hours ahead stays cancelled without charge", () => {
   const sinCargo = cancelaSinContabilizar("2026-12-05", "10:00", 120, sessionMinutes("2026-12-03", "16:41"));
   strictEqual(sinCargo, true);
-  deepStrictEqual(onlineCancellationFields(sinCargo), { estado: "cancelada", no_contabilizar: true, por_confirmar: false, cancelada_online_sin_cargo: true });
+  deepStrictEqual(onlineCancellationFields(sinCargo, "2026-12-09T19:52:00.000Z"), { estado: "cancelada", no_contabilizar: true, por_confirmar: false, cancelada_online_sin_cargo: true, cancelada_online_at: "2026-12-09T19:52:00.000Z" });
 });
 test("the exact notice boundary remains free and one minute late retains the existing charge rule", () => {
   strictEqual(cancelaSinContabilizar("2026-12-05", "10:00", 120, sessionMinutes("2026-12-05", "08:00")), true);

@@ -46,3 +46,5 @@
 
 - Retain confirmed online cancellations in their exact session row; persist immutable cancelada_online_sin_cargo with a BEFORE trigger enforcing cancellation and No contabilizar, and exclude this flag from all training counters regardless of cancellation mode, so later edits cannot charge timely cancellations.
 - Display queue offers in both session editors with shared QueueOfferStatus using stored expira_at and read-only refresh; countdowns must never reset deadlines or change queue priority.
+
+- Store client online cancellation time in cancelada_online_at, preserve it on subsequent updates, and display through OnlineCancellationTime in both session editors; never infer historical cancellation time from updated_at or copy it to free placeholders.
