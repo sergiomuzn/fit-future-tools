@@ -991,6 +991,40 @@ export async function bookClassForUser(userId: string, key: string): Promise<voi
   await completeQueueBooking(centroId, key, userId);
 }
 
+/**
+ * A group block exists only through its non-cancelled rows. When the last active
+ * attendee cancels, add a free placeholder so the class stays bookable (queue
+ * offers included) while the cancelled row is retained for history.
+ */
+async function keepGroupBlockOpen(db: ReturnType<typeof centroDb>, cancelledId: string) {
+  const { data: src } = await db.from("sessions").select("*").eq("id", cancelledId).maybeSingle();
+  if (!src?.group_id) return;
+  const { count } = await db
+    .from("sessions")
+    .select("id", { count: "exact", head: true })
+    .eq("group_id", src.group_id)
+    .eq("fecha", src.fecha)
+    .eq("hora_inicio", src.hora_inicio)
+    .neq("estado", "cancelada");
+  if ((count ?? 0) > 0) return;
+  const {
+    id: _id, created_at: _c, updated_at: _u, client_id: _cl, booked_by_user_id: _b,
+    booking_tipo: _t, estado: _e, no_contabilizar: _n, por_confirmar: _p,
+    cancelada_online_sin_cargo: _s, incidencia: _i, reemplaza_session_id: _r,
+    ...rest
+  } = src as Record<string, unknown>;
+  const { error } = await db.from("sessions").insert({
+    ...rest,
+    client_id: null,
+    booked_by_user_id: null,
+    booking_tipo: null,
+    estado: "reservada",
+    no_contabilizar: false,
+    por_confirmar: false,
+  } as never);
+  if (error) throw new Error(error.message);
+}
+
 export async function cancelBookingForUser(userId: string, sessionId: string): Promise<void> {
   const centroId = await getCentroIdForUser(userId);
   const supabaseAdmin = centroDb(centroId);
@@ -1021,6 +1055,7 @@ export async function cancelBookingForUser(userId: string, sessionId: string): P
       .update(onlineCancellationFields(sinCargo))
       .eq("id", sessionId);
     if (error) throw new Error(error.message);
+    if (row.group_id) await keepGroupBlockOpen(supabaseAdmin, sessionId);
   }
 
   // Al liberarse la plaza se ofrece al primero de la cola de espera.
