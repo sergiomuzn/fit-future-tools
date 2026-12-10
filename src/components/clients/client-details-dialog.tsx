@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { enterToSave } from "@/lib/enter-to-save";
 import { supabase, prettyBonoNombre, colorEstadoFor, type Client, type ClientBono, type BonoCatalogo, type Session, type Invoice } from "@/lib/db";
 import { bonoSesionesContratadas } from "@/lib/bono-closed-sessions";
+import { bonoHistoryIsTrial } from "@/lib/bono-history-trial";
+import { PRUEBA_LABEL, PRUEBA_SLUG } from "@/lib/prueba";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -70,7 +72,19 @@ export function ClientDetailsDialog({
   const catMap = new Map(catalogo.map((c) => [c.id, c]));
   const { data: servicios = [] } = useServicios();
   const servMap = new Map(servicios.map((s) => [s.slug, s.nombre]));
-  const { servicioColor } = useColores();
+  const { servicioColor, tipoColor } = useColores();
+  const { data: historyTrials = [] } = useQuery({
+    queryKey: ["client-history-trials", client?.id],
+    enabled: !!client,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("sessions")
+        .select("client_id,fecha,servicio_slug,tipo,estado")
+        .eq("client_id", client!.id)
+        .or("tipo.eq.prueba,estado.eq.prueba");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
 
   const history = client
     ? bonos
@@ -188,6 +202,11 @@ export function ClientDetailsDialog({
                                 <TableCell>
                                   {slug ? (
                                     <div className="flex min-w-0 items-center gap-1.5">
+                                      {bonoHistoryIsTrial(b, cat?.tipo, historyTrials) && (
+                                        <span className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium" style={chipStyle(tipoColor(PRUEBA_SLUG) ?? "#1CDB14")}>
+                                          {PRUEBA_LABEL}
+                                        </span>
+                                      )}
                                       <span
                                         className="min-w-0 truncate rounded-full px-2 py-0.5 text-xs font-medium"
                                         style={chipStyle(servicioColor(slug) ?? "#888888")}
@@ -238,6 +257,11 @@ export function ClientDetailsDialog({
                                   <TableCell>
                                     {slug ? (
                                       <div className="flex min-w-0 items-center gap-1.5">
+                                        {bonoHistoryIsTrial(b, cat?.tipo, historyTrials) && (
+                                          <span className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium" style={chipStyle(tipoColor(PRUEBA_SLUG) ?? "#1CDB14")}>
+                                            {PRUEBA_LABEL}
+                                          </span>
+                                        )}
                                         <span
                                           className="min-w-0 truncate rounded-full px-2 py-0.5 text-xs font-medium"
                                           style={chipStyle(servicioColor(slug) ?? "#888888")}

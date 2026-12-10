@@ -48,3 +48,4 @@
 - Display queue offers in both session editors with shared QueueOfferStatus using stored expira_at and read-only refresh; countdowns must never reset deadlines or change queue priority.
 
 - Store client online cancellation time in cancelada_online_at, preserve it on subsequent updates, and display through OnlineCancellationTime in both session editors; never infer historical cancellation time from updated_at or copy it to free placeholders.
+- Identify historical trial bonos with bonoHistoryIsTrial using catalog type or an exact client/date/service trial session for uncatalogued rows, never current client trial status; presentation must not change balances.
