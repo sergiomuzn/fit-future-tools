@@ -201,9 +201,7 @@ export function ClientDetailsDialog({
                                 <TableCell className="truncate">
                                   <div className="flex min-w-0 items-center gap-1.5">
                                     {trial && (
-                                      <span className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium" style={chipStyle(tipoColor(PRUEBA_SLUG) ?? "#1CDB14")}>
-                                        {PRUEBA_LABEL}
-                                      </span>
+                                      <span className="min-w-0 truncate font-medium">{PRUEBA_LABEL}</span>
                                     )}
                                     {(!trial || nombreBono !== "—") && (
                                       <span className="min-w-0 truncate font-medium">{nombreBono}</span>
@@ -267,9 +265,7 @@ export function ClientDetailsDialog({
                                   <TableCell className="truncate">
                                     <div className="flex min-w-0 items-center gap-1.5">
                                       {trial && (
-                                        <span className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium" style={chipStyle(tipoColor(PRUEBA_SLUG) ?? "#1CDB14")}>
-                                          {PRUEBA_LABEL}
-                                        </span>
+                                        <span className="min-w-0 truncate">{PRUEBA_LABEL}</span>
                                       )}
                                       {(!trial || nombreBono !== "—") && (
                                         <span className="min-w-0 truncate">{nombreBono}</span>
