@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Evitar duplicados al repetir semanas en Día, Semana/Mes y huecos propagados por identidad exacta; 60 pruebas correctas y guardado/repetición/ampliación verificados en Día, Semana y Mes con sesiones temporales eliminadas. Huecos propagados comprobados con pruebas, no con guardado real; duplicados previos conservados.
+
 - [x] Registrar fecha/hora inmutable de cancelación online y mostrarla en Cancelados de ambos menús; 8 pruebas correctas y compilación sin errores. Agenda y menú abiertos sin cambiar reservas; no se hizo una cancelación real para verificar el recorrido completo.
 
 - [x] Alinear aviso y temporizador sin segundos a la derecha del cliente en cola; quitar franjas fuera de Reservados en ambos menús. Cliente Preview y Sergio comprobados en ordenador y móvil, sin franjas en Cola/Cancelados ni errores; 25 pruebas correctas, sin modificar reservas ni plazos.

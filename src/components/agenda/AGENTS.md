@@ -9,3 +9,4 @@
 - Open editors with the stored attendee row, not an automatic block display state, so a cancellation cannot become a reservation when saved.
 - Delete offered slot sessions through the authenticated exact-slot server action, withdrawing queue offers without advancing them; synthetic Agenda rows are not persisted session IDs.
 - Explicit propagated online-booking withdrawal uses the shared immediate action, excluding removed IDs from editor snapshots and drafts so later Save cannot restore or re-notify them; other edits remain staged.
+- Filter weekly repeat candidates through session-repetitions by recurrence/date or template-slot/date, including moved and cancelled occurrences; never merge independent same-time sessions or duplicate attendee rows.

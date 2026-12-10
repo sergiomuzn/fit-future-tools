@@ -17,6 +17,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { clientCancellationFields } from "@/lib/session-state";
 import { cancelDraftClient, draftClientNames, draftSessionMembers, sessionIncidenceEdits, sessionClientPickerDraft, type DraftCancellation } from "@/lib/session-draft-clients";
 import { isOnlyClientCancellation } from "@/lib/session-scope-ask";
+import { missingSessionRepetitions } from "@/lib/session-repetitions";
 import { commitAgendaRows } from "@/lib/agenda-session-cache";
 import { automaticSessionState } from "@/lib/session-state";
 import { sessionPlaces } from "@/lib/session-places";
@@ -952,7 +953,8 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
           let seriesId: string | null = (session as any).recurrencia_id ?? null;
           if (!seriesId) {
             seriesId = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-            await supabase.from("sessions").update({ recurrencia_id: seriesId }).eq("id", session.id!);
+            const { error: seriesError } = await supabase.from("sessions").update({ recurrencia_id: seriesId }).eq("id", session.id!);
+            if (seriesError) return toast.error(seriesError.message);
           }
           const memberIds = grupo
             ? groupClientIds.filter((id): id is string => !!id)
@@ -964,16 +966,14 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
             d.setDate(d.getDate() + 7 * w);
             extraDates.push(formatDateISO(d));
           }
-          // Excluir fechas que ya existan en la serie (misma hora) para no duplicar.
-          const { data: existingSeries } = await supabase
+          // La fecha pertenece a la serie aunque su hora o estado hayan cambiado.
+          const { data: existingSeries, error: seriesReadError } = await supabase
             .from("sessions")
-            .select("fecha")
+            .select("recurrencia_id,fecha")
             .eq("recurrencia_id", seriesId)
-            .eq("hora_inicio", base.hora_inicio!)
             .in("fecha", extraDates);
-          const existingDates = new Set((existingSeries ?? []).map((r: any) => r.fecha));
-          const newDates = extraDates.filter((f) => !existingDates.has(f));
-          const inserts = newDates.flatMap((fecha) =>
+          if (seriesReadError) return toast.error(seriesReadError.message);
+          const candidates = extraDates.flatMap((fecha) =>
             ids.map((cid) => ({
               ...base,
               fecha,
@@ -984,11 +984,12 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
               trainer_id: null,
             }))
           );
+          const inserts = missingSessionRepetitions(candidates, existingSeries ?? []);
           if (inserts.length) {
             const { error: e2 } = await supabase.from("sessions").insert(inserts);
-            if (e2) toast.error(e2.message);
+            if (e2) return toast.error(e2.message);
           }
-          const added = newDates.length;
+          const added = new Set(inserts.map((row) => row.fecha)).size;
           toast.success(added > 0 ? `Sesión actualizada (+${added} repeticiones)` : "Sesión actualizada (sin repeticiones nuevas)");
         } else {
           toast.success(scope === "future" ? "Series futuras actualizadas" : "Sesión actualizada");

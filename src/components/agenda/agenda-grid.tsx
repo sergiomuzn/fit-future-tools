@@ -12,6 +12,7 @@ import { HuecoPanel, type HuecoPanelDraft } from "./hueco-panel";
 import { saveSessionClients } from "./save-session-clients";
 import { newCancellationIncidence } from "@/lib/reserved-session-note";
 import { draftSessionMembers } from "@/lib/session-draft-clients";
+import { missingSessionRepetitions } from "@/lib/session-repetitions";
 import { isOnlyClientCancellationPanel } from "@/lib/session-scope-ask";
 import { reservedSessionPlaces, sessionPlaces } from "@/lib/session-places";
 import { automaticSessionState, sessionBlockSummary, sessionBlockKey } from "@/lib/session-state";
@@ -1094,8 +1095,11 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
       // poder eliminarlas después como "sesiones futuras".
       const serieId = originals.find((row) => row.recurrencia_id)?.recurrencia_id ?? crypto.randomUUID();
       const sinSerie = originals.filter((row) => !row.recurrencia_id).map((row) => row.id);
-      if (sinSerie.length) await supabase.from("sessions").update({ recurrencia_id: serieId } as any).in("id", sinSerie);
-      const inserts = Array.from({ length: draft.repeatWeeks }, (_, index) => index + 1).flatMap((week) => originals.map((row) => {
+      if (sinSerie.length) {
+        const { error: seriesError } = await supabase.from("sessions").update({ recurrencia_id: serieId } as any).in("id", sinSerie);
+        if (seriesError) return toast.error(seriesError.message), false;
+      }
+      const candidates = Array.from({ length: draft.repeatWeeks }, (_, index) => index + 1).flatMap((week) => originals.map((row) => {
         const fecha = new Date(`${row.fecha}T00:00:00`);
         fecha.setDate(fecha.getDate() + week * 7);
         return {
@@ -1120,10 +1124,23 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
           plazas: draft.plazas,
         };
       }));
+      const dates = [...new Set(candidates.map((row) => row.fecha))];
+      const { data: existing, error: repeatReadError } = dates.length
+        ? await supabase.from("sessions").select("recurrencia_id,fecha").eq("recurrencia_id", serieId).in("fecha", dates)
+        : { data: [], error: null };
+      if (repeatReadError) return toast.error(repeatReadError.message), false;
+      const inserts = missingSessionRepetitions(candidates, existing ?? []);
       if (inserts.length) {
         const { error: repeatError } = await supabase.from("sessions").insert(inserts as any);
-        if (repeatError) toast.error(repeatError.message);
+        if (repeatError) return toast.error(repeatError.message), false;
       }
+      const added = new Set(inserts.map((row) => row.fecha)).size;
+      refreshAgenda(qc);
+      void qc.invalidateQueries({ queryKey: ["client_bonos"] });
+      void qc.invalidateQueries({ queryKey: ["client-sessions"] });
+      void qc.invalidateQueries({ queryKey: ["sessions-past"] });
+      toast.success(added ? `Sesión actualizada (+${added} repeticiones)` : "Sesión actualizada (sin repeticiones nuevas)");
+      return true;
     }
     refreshAgenda(qc);
     void qc.invalidateQueries({ queryKey: ["client_bonos"] });

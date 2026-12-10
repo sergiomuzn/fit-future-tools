@@ -23,6 +23,7 @@ import { formatDateShort } from "@/lib/utils";
 import { useColores } from "@/lib/colors";
 import { HuecoPanel, type HuecoPanelDraft } from "./hueco-panel";
 import { saveSessionClients } from "./save-session-clients";
+import { missingSlotRepetitions } from "@/lib/session-repetitions";
 import type { Session } from "@/lib/db";
 import { isSelfBooking } from "./online-booking";
 import { requiresDeletionReason } from "@/lib/centre-cancellation";
@@ -288,7 +289,7 @@ export function InstanciasView({ servicioSlug, view = "semana", date, paintServi
       await supabase.from("sessions").update({ no_contabilizar: value } as any).eq("id", sessionId);
     }
     if (draft.repeatWeeks > 0) {
-      const inserts = Array.from({ length: draft.repeatWeeks }, (_, index) => {
+      const candidates = Array.from({ length: draft.repeatWeeks }, (_, index) => {
         const fecha = new Date(`${inst.fecha}T00:00:00`);
         fecha.setDate(fecha.getDate() + (index + 1) * 7);
         return {
@@ -303,8 +304,18 @@ export function InstanciasView({ servicioSlug, view = "semana", date, paintServi
           origen: "vista",
         };
       });
-      const { error: repeatError } = await supabase.from("service_slot_instances").insert(inserts);
-      if (repeatError) toast.error(repeatError.message);
+      const { data: existing, error: repeatReadError } = inst.service_slot_id
+        ? await supabase.from("service_slot_instances").select("service_slot_id,fecha").eq("service_slot_id", inst.service_slot_id).in("fecha", candidates.map((row) => row.fecha))
+        : { data: [], error: null };
+      if (repeatReadError) return toast.error(repeatReadError.message), false;
+      const inserts = missingSlotRepetitions(candidates, existing ?? []);
+      if (inserts.length) {
+        const { error: repeatError } = await supabase.from("service_slot_instances").insert(inserts);
+        if (repeatError) return toast.error(repeatError.message), false;
+      }
+      invalidate();
+      toast.success(inserts.length ? `Sesión actualizada (+${inserts.length} repeticiones)` : "Sesión actualizada (sin repeticiones nuevas)");
+      return true;
     }
     invalidate();
     toast.success(draft.repeatWeeks ? `Sesión actualizada (+${draft.repeatWeeks} repeticiones)` : "Sesión actualizada");
