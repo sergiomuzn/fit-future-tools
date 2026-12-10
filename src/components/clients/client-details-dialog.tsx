@@ -194,10 +194,21 @@ export function ClientDetailsDialog({
                           {activos.map((b) => {
                             const cat = catMap.get(b.bono_catalogo_id ?? "");
                             const slug = cat?.servicio_slug ?? b.servicio_slug;
+                            const trial = bonoHistoryIsTrial(b, cat?.tipo, historyTrials);
+                            const nombreBono = prettyBonoNombre(cat?.nombre ?? b.ultimo_bono_nombre);
                             return (
                               <TableRow key={b.id} className="bg-muted/40">
                                 <TableCell className="truncate">
-                                  <span className="truncate font-medium">{prettyBonoNombre(cat?.nombre ?? b.ultimo_bono_nombre)}</span>
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    {trial && (
+                                      <span className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium" style={chipStyle(tipoColor(PRUEBA_SLUG) ?? "#1CDB14")}>
+                                        {PRUEBA_LABEL}
+                                      </span>
+                                    )}
+                                    {(!trial || nombreBono !== "—") && (
+                                      <span className="min-w-0 truncate font-medium">{nombreBono}</span>
+                                    )}
+                                  </div>
                                 </TableCell>
                                 <TableCell>
                                   {slug ? (
@@ -249,10 +260,21 @@ export function ClientDetailsDialog({
                             {anteriores.map((b) => {
                               const cat = catMap.get(b.bono_catalogo_id ?? "");
                               const slug = cat?.servicio_slug ?? b.servicio_slug;
+                              const trial = bonoHistoryIsTrial(b, cat?.tipo, historyTrials);
+                              const nombreBono = prettyBonoNombre(cat?.nombre ?? b.ultimo_bono_nombre);
                               return (
                                 <TableRow key={b.id} className="h-10">
                                   <TableCell className="truncate">
-                                    <span className="truncate">{prettyBonoNombre(cat?.nombre ?? b.ultimo_bono_nombre)}</span>
+                                    <div className="flex min-w-0 items-center gap-1.5">
+                                      {trial && (
+                                        <span className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium" style={chipStyle(tipoColor(PRUEBA_SLUG) ?? "#1CDB14")}>
+                                          {PRUEBA_LABEL}
+                                        </span>
+                                      )}
+                                      {(!trial || nombreBono !== "—") && (
+                                        <span className="min-w-0 truncate">{nombreBono}</span>
+                                      )}
+                                    </div>
                                   </TableCell>
                                   <TableCell>
                                     {slug ? (
