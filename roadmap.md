@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Conservar arrastre positivo/negativo al editar o eliminar facturas usando su aportación real; pruebas SQL de renovación (-1+8=7, 3+8=11), cambio de fecha, cambios repetidos de sesiones y reversión pasan con datos temporales revertidos. Iciar y Fernando mantienen ambas facturas de 1 sesión; recuperadas 4 sesiones de arrastre, actual con 5 y anterior con 4 verificados en su historial del centro.
+
 - [x] Evitar duplicados al repetir semanas en Día, Semana/Mes y huecos propagados por identidad exacta; 60 pruebas correctas y guardado/repetición/ampliación verificados en Día, Semana y Mes con sesiones temporales eliminadas. Huecos propagados comprobados con pruebas, no con guardado real; duplicados previos conservados.
 
 - [x] Registrar fecha/hora inmutable de cancelación online y mostrarla en Cancelados de ambos menús; 8 pruebas correctas y compilación sin errores. Agenda y menú abiertos sin cambiar reservas; no se hizo una cancelación real para verificar el recorrido completo.

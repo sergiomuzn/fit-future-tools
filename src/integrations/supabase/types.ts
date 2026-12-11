@@ -1510,10 +1510,20 @@ export type Database = {
         Args: { p_client: string; p_for_restore?: boolean; p_servicio: string }
         Returns: string
       }
-      revert_invoice_row: {
-        Args: { p_bono_cat: string; p_client: string; p_fecha: string }
-        Returns: undefined
-      }
+      revert_invoice_row:
+        | {
+            Args: { p_bono_cat: string; p_client: string; p_fecha: string }
+            Returns: undefined
+          }
+        | {
+            Args: {
+              p_bono_cat: string
+              p_client: string
+              p_fecha: string
+              p_sesiones_override: number
+            }
+            Returns: undefined
+          }
       session_servicio_slug:
         | {
             Args: {
