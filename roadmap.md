@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Comprobar aislamiento de la primera prueba: ocho combinaciones con/sin factura y bono provisional, contratación antes/después, edición, cancelación, borrado y renovación pasan con datos revertidos. Corregido el cierre del bono de prueba en 1 consumida, 0 restantes e inactivo, sin cambiar saldos históricos.
+
 - [x] Conservar arrastre positivo/negativo al editar o eliminar facturas usando su aportación real; pruebas SQL de renovación (-1+8=7, 3+8=11), cambio de fecha, cambios repetidos de sesiones y reversión pasan con datos temporales revertidos. Iciar y Fernando mantienen ambas facturas de 1 sesión; recuperadas 4 sesiones de arrastre, actual con 5 y anterior con 4 verificados en su historial del centro.
 
 - [x] Evitar duplicados al repetir semanas en Día, Semana/Mes y huecos propagados por identidad exacta; 60 pruebas correctas y guardado/repetición/ampliación verificados en Día, Semana y Mes con sesiones temporales eliminadas. Huecos propagados comprobados con pruebas, no con guardado real; duplicados previos conservados.

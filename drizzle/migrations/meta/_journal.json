@@ -162,6 +162,13 @@
       "when": 1797261042055,
       "tag": "0022_fix_first_trial_null_check",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797261920426,
+      "tag": "0023_close_completed_first_trial_bono",
+      "breakpoints": true
     }
   ]
 }
