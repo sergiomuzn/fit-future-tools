@@ -1524,6 +1524,18 @@ export type Database = {
             }
             Returns: undefined
           }
+      session_is_first_trial: {
+        Args: {
+          p_client: string
+          p_estado: string
+          p_fecha: string
+          p_hora: string
+          p_id: string
+          p_servicio: string
+          p_tipo: string
+        }
+        Returns: boolean
+      }
       session_servicio_slug:
         | {
             Args: {

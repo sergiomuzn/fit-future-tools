@@ -148,6 +148,20 @@
       "when": 1797019929216,
       "tag": "0020_preserve_signed_bono_carry_on_invoice_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797260969202,
+      "tag": "0021_trial_session_never_touches_bonos",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797261042055,
+      "tag": "0022_fix_first_trial_null_check",
+      "breakpoints": true
     }
   ]
 }

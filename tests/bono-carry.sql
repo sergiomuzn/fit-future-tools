@@ -55,3 +55,28 @@ BEGIN
   IF EXISTS(SELECT 1 FROM public.clients WHERE id=v_client) THEN RAISE EXCEPTION 'Regression fixtures leaked'; END IF;
 END;
 $tests$;
+
+-- Primera sesión de prueba: nunca toca bonos contratados.
+BEGIN;
+DO $$
+DECLARE v_centro uuid; v_client uuid; v_cat uuid; v_bono uuid; v_s uuid; v_disp int;
+BEGIN
+  SELECT id INTO v_centro FROM public.centros LIMIT 1;
+  INSERT INTO public.clients(nombre, centro_id) VALUES ('Test Prueba Arrastre', v_centro) RETURNING id INTO v_client;
+  SELECT id INTO v_cat FROM public.bonos_catalogo WHERE centro_id = v_centro AND tipo <> 'prueba' AND servicio_slug = 'personal' AND sesiones_incluidas > 1 ORDER BY orden LIMIT 1;
+  INSERT INTO public.client_bonos(client_id, bono_catalogo_id, fecha_inicio, sesiones_disponibles, sesiones_realizadas, activo, centro_id, servicio_slug, tipo)
+    SELECT v_client, v_cat, current_date, 8, 0, true, v_centro, servicio_slug, tipo FROM public.bonos_catalogo WHERE id = v_cat RETURNING id INTO v_bono;
+  INSERT INTO public.sessions(client_id, fecha, hora_inicio, hora_fin, estado, tipo, servicio_slug, centro_id)
+    SELECT v_client, current_date - 1, '10:00', '11:00', 'realizada', 'prueba', servicio_slug, v_centro FROM public.bonos_catalogo WHERE id = v_cat RETURNING id INTO v_s;
+  SELECT sesiones_disponibles INTO v_disp FROM public.client_bonos WHERE id = v_bono;
+  IF v_disp <> 8 THEN RAISE EXCEPTION 'prueba restó del bono: %', v_disp; END IF;
+  DELETE FROM public.sessions WHERE id = v_s;
+  SELECT sesiones_disponibles INTO v_disp FROM public.client_bonos WHERE id = v_bono;
+  IF v_disp <> 8 THEN RAISE EXCEPTION 'borrar prueba sumó al bono: %', v_disp; END IF;
+  INSERT INTO public.sessions(client_id, fecha, hora_inicio, hora_fin, estado, servicio_slug, centro_id)
+    SELECT v_client, current_date, '10:00', '11:00', 'realizada', servicio_slug, v_centro FROM public.bonos_catalogo WHERE id = v_cat;
+  SELECT sesiones_disponibles INTO v_disp FROM public.client_bonos WHERE id = v_bono;
+  IF v_disp <> 7 THEN RAISE EXCEPTION 'sesión normal no restó: %', v_disp; END IF;
+  RAISE NOTICE 'prueba OK';
+END $$;
+ROLLBACK;
