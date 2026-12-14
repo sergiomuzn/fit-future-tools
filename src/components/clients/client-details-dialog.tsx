@@ -95,11 +95,32 @@ export function ClientDetailsDialog({
         )
     : [];
   const activos = history.filter((b) => b.activo);
-  const anteriores = history.filter((b) => !b.activo);
+  // Las pruebas no siempre conservan fila de bono (se retira al contratar el primero);
+  // se muestran como bono anterior de 1 sesión a partir de la sesión de prueba realizada.
+  const pruebasVirtuales: ClientBono[] = [];
+  if (client) {
+    const conPrueba = new Set(history.filter((b) => bonoHistoryIsTrial(b, catMap.get(b.bono_catalogo_id ?? "")?.tipo, historyTrials)).map((b) => b.servicio_slug));
+    const primeras = new Map<string, string>();
+    for (const t of historyTrials) {
+      if (t.estado === "cancelada" || t.estado === "reservada") continue;
+      const slug = t.servicio_slug ?? "";
+      if (conPrueba.has(slug)) continue;
+      const prev = primeras.get(slug);
+      if (!prev || t.fecha < prev) primeras.set(slug, t.fecha);
+    }
+    primeras.forEach((fecha, slug) => pruebasVirtuales.push({
+      id: `prueba-historial-${slug}`, client_id: client.id, bono_catalogo_id: null, activo: false,
+      fecha_inicio: fecha, ultimo_bono_fecha: fecha, ultimo_bono_nombre: null, servicio_slug: slug,
+      tipo: "prueba", sesiones_disponibles: 0, sesiones_realizadas: 1, modalidad: null,
+    } as unknown as ClientBono));
+  }
+  const anteriores = [...history.filter((b) => !b.activo), ...pruebasVirtuales]
+    .sort((a, b) => (b.ultimo_bono_fecha ?? b.fecha_inicio ?? "").localeCompare(a.ultimo_bono_fecha ?? a.fecha_inicio ?? ""));
+  const sesionesDe = (b: ClientBono) => b.tipo === "prueba" && !b.bono_catalogo_id ? 1 : bonoSesionesContratadas(b, catMap);
 
   return (
     <Dialog open={!!client} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl overflow-x-hidden p-0 gap-0">
+      <DialogContent className="max-w-5xl overflow-x-hidden p-0 gap-0">
         <div className="page-tabbed overflow-x-hidden">
           <DialogHeader className="px-6 pt-5 pb-2">
             <DialogTitle>{formatNameTitle(client?.nombre)}</DialogTitle>
@@ -183,11 +204,12 @@ export function ClientDetailsDialog({
                       <Table className="table-fixed mt-1">
                         <TableHeader>
                           <TableRow>
-                            <TableHead className="w-[22%]">Bono</TableHead>
-                            <TableHead className="w-[36%]">Servicio</TableHead>
-                            <TableHead className="w-[14%] whitespace-nowrap">Fecha</TableHead>
-                            <TableHead className="w-[12%] px-1 text-center text-xs">Realizadas</TableHead>
-                            <TableHead className="w-[16%] whitespace-nowrap px-1 text-center text-[11px]">Restantes</TableHead>
+                            <TableHead className="w-[20%]">Bono</TableHead>
+                            <TableHead className="w-[32%]">Servicio</TableHead>
+                            <TableHead className="w-[12%] whitespace-nowrap">Fecha</TableHead>
+<TableHead className="w-[10%] px-1 text-center text-xs">Sesiones</TableHead>
+                            <TableHead className="w-[11%] px-1 text-center text-xs">Realizadas</TableHead>
+                            <TableHead className="w-[15%] whitespace-nowrap px-1 text-center text-[11px]">Restantes</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -231,7 +253,8 @@ export function ClientDetailsDialog({
                                   ) : "—"}
                                 </TableCell>
                                 <TableCell className="whitespace-nowrap">{formatDateShort(b.fecha_inicio)}</TableCell>
-                                <TableCell className="px-1 text-center">{b.sesiones_realizadas}</TableCell>
+                                <TableCell className="px-1 text-center">{sesionesDe(b) ?? "—"}</TableCell>
+<TableCell className="px-1 text-center">{b.sesiones_realizadas}</TableCell>
                                 <TableCell className="px-1 text-center">{b.sesiones_disponibles}</TableCell>
                               </TableRow>
                             );
@@ -247,11 +270,12 @@ export function ClientDetailsDialog({
                         <Table className="table-fixed">
                           <TableHeader className="sticky top-0 z-10 bg-card">
                             <TableRow className="h-8">
-                              <TableHead className="w-[22%]">Bono</TableHead>
-                              <TableHead className="w-[36%]">Servicio</TableHead>
-                              <TableHead className="w-[14%] whitespace-nowrap">Fecha</TableHead>
-                              <TableHead className="w-[12%] px-1 text-center text-xs">Realizadas</TableHead>
-                              <TableHead className="w-[16%] whitespace-nowrap px-1 text-center text-[11px]">Restantes al cerrar</TableHead>
+                              <TableHead className="w-[20%]">Bono</TableHead>
+                              <TableHead className="w-[32%]">Servicio</TableHead>
+                              <TableHead className="w-[12%] whitespace-nowrap">Fecha</TableHead>
+<TableHead className="w-[10%] px-1 text-center text-xs">Sesiones</TableHead>
+                              <TableHead className="w-[11%] px-1 text-center text-xs">Realizadas</TableHead>
+                              <TableHead className="w-[15%] whitespace-nowrap px-1 text-center text-[11px]">Restantes al cerrar</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -295,7 +319,8 @@ export function ClientDetailsDialog({
                                     ) : "—"}
                                   </TableCell>
                                   <TableCell className="whitespace-nowrap">{formatDateShort(b.ultimo_bono_fecha ?? b.fecha_inicio)}</TableCell>
-                                  <TableCell className="px-1 text-center">{b.sesiones_realizadas}</TableCell>
+                                  <TableCell className="px-1 text-center">{sesionesDe(b) ?? "—"}</TableCell>
+<TableCell className="px-1 text-center">{b.sesiones_realizadas}</TableCell>
                                   <TableCell className={cn("px-1 text-center", b.sesiones_disponibles < 0 && "text-red-500")}>{b.sesiones_disponibles}</TableCell>
                                 </TableRow>
                               );
