@@ -80,3 +80,65 @@ BEGIN
   RAISE NOTICE 'prueba OK';
 END $$;
 ROLLBACK;
+
+-- Varias facturas con saldo pendiente: acumulación sucesiva y servicio aislado.
+DO $tests$
+DECLARE
+  c uuid; cl uuid := gen_random_uuid(); cat uuid := gen_random_uuid(); other_cat uuid := gen_random_uuid();
+  slug text; other_slug text; previous uuid; latest uuid; balance integer; mode integer; d date;
+BEGIN
+  SELECT id INTO c FROM public.centros ORDER BY created_at LIMIT 1;
+  SELECT servicio_slug INTO slug FROM public.bonos_catalogo WHERE centro_id=c AND tipo<>'prueba' ORDER BY orden LIMIT 1;
+  SELECT servicio_slug INTO other_slug FROM public.bonos_catalogo WHERE centro_id=c AND tipo<>'prueba' AND servicio_slug<>slug ORDER BY orden LIMIT 1;
+  IF c IS NULL OR slug IS NULL OR other_slug IS NULL THEN RAISE EXCEPTION 'Two services required for multi-invoice regression'; END IF;
+  BEGIN
+    INSERT INTO public.clients(id,nombre,centro_id) VALUES(cl,'TEST multi invoice carry rollback',c);
+    INSERT INTO public.bonos_catalogo(id,tipo,nombre,sesiones_incluidas,precio,orden,servicio_slug,centro_id) VALUES
+      (cat,'individual','TEST carry eight',8,0,9999,slug,c),
+      (other_cat,'individual','TEST other service',8,0,9999,other_slug,c);
+    FOR mode IN 1..3 LOOP
+      INSERT INTO public.client_bonos(client_id,bono_catalogo_id,fecha_inicio,sesiones_disponibles,sesiones_realizadas,activo,centro_id)
+        VALUES(cl,other_cat,'2030-01-01',5,0,true,c);
+      INSERT INTO public.client_bonos(client_id,bono_catalogo_id,fecha_inicio,sesiones_disponibles,sesiones_realizadas,activo,centro_id)
+        VALUES(cl,cat,'2030-01-01',3,0,true,c) RETURNING id INTO previous;
+      d := '2030-02-01';
+      IF mode=3 THEN
+        INSERT INTO public.invoices(client_id,bono_catalogo_id,fecha,precio_cobrado,sesiones_override,centro_id) VALUES
+          (cl,cat,d,0,NULL,c),(cl,cat,d,0,4,c),(cl,cat,d,0,1,c);
+      ELSE
+        INSERT INTO public.invoices(client_id,bono_catalogo_id,fecha,precio_cobrado,centro_id) VALUES(cl,cat,d,0,c);
+        SELECT id,sesiones_disponibles INTO latest,balance FROM public.client_bonos WHERE client_id=cl AND servicio_slug=slug AND activo;
+        IF balance IS DISTINCT FROM 11 THEN RAISE EXCEPTION 'first invoice expected 3+8=11, got %',balance; END IF;
+        IF EXISTS(SELECT 1 FROM public.client_bonos WHERE id=previous AND (activo OR sesiones_disponibles<>3)) THEN RAISE EXCEPTION 'first closed balance changed'; END IF;
+        previous := latest;
+        IF mode=2 THEN d := d+1; END IF;
+        INSERT INTO public.invoices(client_id,bono_catalogo_id,fecha,precio_cobrado,sesiones_override,centro_id) VALUES(cl,cat,d,0,4,c);
+        SELECT id,sesiones_disponibles INTO latest,balance FROM public.client_bonos WHERE client_id=cl AND servicio_slug=slug AND activo;
+        IF balance IS DISTINCT FROM 15 THEN RAISE EXCEPTION 'second invoice expected 11+4=15, got %',balance; END IF;
+        IF EXISTS(SELECT 1 FROM public.client_bonos WHERE id=previous AND (activo OR sesiones_disponibles<>11)) THEN RAISE EXCEPTION 'second closed balance changed'; END IF;
+        IF mode=2 THEN d := d+1; END IF;
+        INSERT INTO public.invoices(client_id,bono_catalogo_id,fecha,precio_cobrado,sesiones_override,centro_id) VALUES(cl,cat,d,0,1,c);
+      END IF;
+      SELECT id,sesiones_disponibles INTO latest,balance FROM public.client_bonos WHERE client_id=cl AND servicio_slug=slug AND activo;
+      IF balance IS DISTINCT FROM 16 THEN RAISE EXCEPTION 'three invoices expected 3+8+4+1=16, got % (mode %)',balance,mode; END IF;
+      IF (SELECT count(*) FROM public.client_bonos WHERE client_id=cl AND servicio_slug=slug AND activo)<>1 THEN RAISE EXCEPTION 'multiple active bonos'; END IF;
+      IF (SELECT count(*) FROM public.client_bonos WHERE client_id=cl AND servicio_slug=slug AND NOT activo)<>3 THEN RAISE EXCEPTION 'closed history missing'; END IF;
+      INSERT INTO public.sessions(client_id,fecha,hora_inicio,hora_fin,estado,servicio_slug,centro_id)
+        VALUES(cl,d,'10:00','11:00','realizada',slug,c);
+      SELECT sesiones_disponibles INTO balance FROM public.client_bonos WHERE id=latest;
+      IF balance IS DISTINCT FROM 15 THEN RAISE EXCEPTION 'ordinary session expected 16-1=15, got %',balance; END IF;
+      INSERT INTO public.invoices(client_id,bono_catalogo_id,fecha,precio_cobrado,centro_id) VALUES(cl,cat,d+1,0,c);
+      SELECT sesiones_disponibles INTO balance FROM public.client_bonos WHERE client_id=cl AND servicio_slug=slug AND activo;
+      IF balance IS DISTINCT FROM 23 THEN RAISE EXCEPTION 'renewal after attendance expected 15+8=23, got %',balance; END IF;
+      IF NOT EXISTS(SELECT 1 FROM public.client_bonos WHERE client_id=cl AND servicio_slug=other_slug AND activo AND sesiones_disponibles=5) THEN RAISE EXCEPTION 'other service affected'; END IF;
+      -- Isolate each scenario with a new client; the enclosing block rolls all fixtures back.
+      cl := gen_random_uuid();
+      INSERT INTO public.clients(id,nombre,centro_id) VALUES(cl,'TEST multi invoice carry rollback',c);
+    END LOOP;
+    RAISE EXCEPTION USING ERRCODE='ZT001',MESSAGE='rollback multi invoice fixtures';
+  EXCEPTION WHEN SQLSTATE 'ZT001' THEN
+    RAISE NOTICE 'PASS multiple invoices: same date, different dates, bulk insert; 3+8+4+1=16; attendance and renewal 16-1+8=23; service isolation';
+  END;
+  IF EXISTS(SELECT 1 FROM public.bonos_catalogo WHERE id IN (cat,other_cat)) THEN RAISE EXCEPTION 'Multi-invoice fixtures leaked'; END IF;
+END;
+$tests$;

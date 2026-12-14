@@ -1,4 +1,4 @@
 - Bono renewals carry the signed balance within the same service; invoice reversals use OLD.sesiones_override and never clamp negative carry, so edits and deletions cannot erase debt or credit.
-- Keep the rollback-only SQL regressions in tests/bono-carry.sql synchronized with the migration checks to exercise real invoice and bono triggers without retaining fixtures.
+- Keep rollback-only SQL regressions in tests/bono-carry.sql for signed carry and successive invoices (same date, different dates and bulk inserts), checking one active bono per service and service isolation; real triggers must leave no fixtures.
 - The first trial session per client/service is excluded from bono debits and restores via session_is_first_trial in both session triggers, so trials never alter contracted balances or carry.
 - Completed first trials close a same-service trial bono at one consumed and zero remaining via the session trigger, creating a closed trial row when necessary; billing remains independent, covered by rollback-only tests/trial-bono-isolation.sql.
