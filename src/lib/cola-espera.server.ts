@@ -15,10 +15,14 @@ import {
 } from "./cola-espera";
 import { formatDateShort } from "./utils";
 import { availableBookingPlaces, canBookWithQueue, queueOfferCandidates } from "./queue-capacity";
+import { sessionEditorMembers } from "./agenda-presentation-members";
+import { reservedSessionPlaces } from "./session-places";
+import { MANUAL_QUEUE_PREFIX, manualQueueKey } from "./manual-queue-key";
 
 export interface ColaEntry {
   id: string;
-  user_id: string;
+  /** null: the centre queued a client who has no app access. */
+  user_id: string | null;
   client_id: string;
   clave: string;
   servicio_slug: string | null;
@@ -73,7 +77,7 @@ async function colaDeSesion(centroId: string, clave: string): Promise<ColaEntry[
 /** Recheck the exact queue on the server; only its offered client owns a held place. */
 export async function assertQueueBooking(centroId: string, clave: string, userId: string | null, capacity: number, occupied: number): Promise<void> {
   const entries = await colaDeSesion(centroId, clave);
-  const mine = entries.find((entry) => entry.user_id === userId);
+  const mine = userId ? entries.find((entry) => entry.user_id === userId) : undefined;
   if (mine?.estado === "en_cola") throw new Error("Debes esperar tu turno en la cola");
   if (!canBookWithQueue(capacity, occupied, entries.length, mine?.estado === "ofrecida")) {
     throw new Error("Las plazas libres están reservadas para los clientes en cola");
@@ -88,6 +92,75 @@ export async function completeQueueBooking(centroId: string, clave: string, user
   if (error) throw new Error(error.message);
   for (const entry of data ?? []) await db.from("notificaciones").delete().eq("session_id", entry.id);
   if (data?.length) await ofrecerPlazaSiguiente(centroId, clave);
+}
+
+type ManualRow = {
+  id: string;
+  estado: string;
+  fecha: string;
+  hora_inicio: string;
+  hora_fin: string;
+  client_id: string | null;
+  titulo: string | null;
+  trainer_id: string | null;
+  servicio_slug: string | null;
+  booked_by_user_id: string | null;
+  booking_tipo: string | null;
+  ocupacion: number;
+  recurrencia_id: string | null;
+  reemplaza_session_id: string | null;
+  slot_instance_id: string | null;
+  group_id: string | null;
+  plazas: number | null;
+};
+
+export interface ManualQueueBlock {
+  anchor: ManualRow;
+  /** Exact block: same manual session plus explicitly linked cancellations. */
+  members: ManualRow[];
+  active: ManualRow[];
+  capacidad: number;
+  ocupadas: number;
+}
+
+/** Exact manual Agenda session behind a `sesion|<id>` queue key; never matched by time. */
+export async function manualQueueBlock(centroId: string, sessionId: string): Promise<ManualQueueBlock | null> {
+  const db = centroDb(centroId);
+  const { data: anchorRow } = await db.from("sessions").select("*").eq("id", sessionId).maybeSingle();
+  const anchor = anchorRow as ManualRow | null;
+  if (!anchor || anchor.slot_instance_id || anchor.group_id) return null;
+  const [{ data: rows }, { data: service }] = await Promise.all([
+    db.from("sessions").select("*").eq("fecha", anchor.fecha),
+    anchor.servicio_slug
+      ? db.from("servicios").select("capacidad_default").eq("slug", anchor.servicio_slug).maybeSingle()
+      : Promise.resolve({ data: null as { capacidad_default: number | null } | null }),
+  ]);
+  const members = sessionEditorMembers(anchor, (rows ?? []) as ManualRow[]);
+  const plazas = members.map((row) => row.plazas).find((n) => n != null);
+  return {
+    anchor,
+    members,
+    active: members.filter((row) => row.estado !== "cancelada"),
+    capacidad: Math.max(1, plazas ?? service?.capacidad_default ?? 1),
+    ocupadas: reservedSessionPlaces(members),
+  };
+}
+
+/** Active manual queue that owns this exact session row, if any. */
+async function manualClaveDeFila(centroId: string, sessionId: string, fecha: string): Promise<string | null> {
+  const db = centroDb(centroId);
+  const { data: entries } = await db.from("reserva_cola").select("clave")
+    .eq("fecha", fecha).in("estado", ["en_cola", "ofrecida"]).like("clave", `${MANUAL_QUEUE_PREFIX}%`);
+  const claves = [...new Set(((entries ?? []) as { clave: string }[]).map((entry) => entry.clave))];
+  if (!claves.length) return null;
+  if (claves.includes(manualQueueKey(sessionId))) return manualQueueKey(sessionId);
+  const { data: rows } = await db.from("sessions").select("*").eq("fecha", fecha);
+  const list = (rows ?? []) as ManualRow[];
+  for (const clave of claves) {
+    const anchor = list.find((row) => row.id === clave.slice(MANUAL_QUEUE_PREFIX.length));
+    if (anchor && sessionEditorMembers(anchor, list).some((row) => row.id === sessionId)) return clave;
+  }
+  return null;
 }
 
 /** Datos de la sesión referenciada por una clave del portal. */
@@ -106,6 +179,22 @@ async function slotInfo(
   clientIds: (string | null)[];
 } | null> {
   const db = centroDb(centroId);
+
+  if (clave.startsWith(MANUAL_QUEUE_PREFIX)) {
+    const block = await manualQueueBlock(centroId, clave.slice(MANUAL_QUEUE_PREFIX.length));
+    if (!block) return null;
+    return {
+      servicioSlug: block.anchor.servicio_slug,
+      groupId: null,
+      fecha: block.anchor.fecha,
+      horaInicio: block.anchor.hora_inicio,
+      horaFin: block.anchor.hora_fin,
+      capacidad: block.capacidad,
+      ocupadas: block.ocupadas,
+      userIds: block.active.map((row) => row.booked_by_user_id),
+      clientIds: block.active.map((row) => row.client_id),
+    };
+  }
 
   if (clave.startsWith("hueco|")) {
     const { data: hueco } = await db
@@ -202,6 +291,7 @@ async function slotInfo(
 export async function claveDeSesion(
   centroId: string,
   row: {
+    id?: string;
     group_id: string | null;
     fecha: string;
     hora_inicio: string;
@@ -212,6 +302,10 @@ export async function claveDeSesion(
 ): Promise<string | null> {
   if (row.group_id) return `${row.group_id}|${row.fecha}|${row.hora_inicio}`;
   if (row.slot_instance_id) return `hueco|${row.slot_instance_id}`;
+  if (row.id) {
+    const manual = await manualClaveDeFila(centroId, row.id, row.fecha);
+    if (manual) return manual;
+  }
   if (!row.servicio_slug) return null;
   const db = centroDb(centroId);
   const { data } = await db
@@ -235,16 +329,18 @@ function describe(fecha: string, hora: string): string {
 async function notificar(
   centroId: string,
   items: {
-    userId: string;
+    userId: string | null;
     tipo: string;
     titulo: string;
     mensaje: string;
     sessionId?: string | null;
   }[],
 ): Promise<void> {
-  if (!items.length) return;
+  // Clients queued by the centre without app access have nobody to notify.
+  const conUsuario = items.filter((item) => !!item.userId);
+  if (!conUsuario.length) return;
   const { crearNotificaciones } = await import("./notificaciones.server");
-  await crearNotificaciones(items, centroId);
+  await crearNotificaciones(conUsuario, centroId);
 }
 
 /** Offers each actually free place in queue order, retaining existing pending offers. */
@@ -311,11 +407,39 @@ export async function procesarCaducidades(centroId: string): Promise<void> {
   }
 }
 
+/** Entries the centre created before this client had app access become theirs. */
+export async function vincularColaDeUsuario(centroId: string, userId: string): Promise<void> {
+  const db = centroDb(centroId);
+  const { data: perfil } = await db.from("client_profiles").select("client_id").eq("id", userId).maybeSingle();
+  const clientId = (perfil as { client_id: string | null } | null)?.client_id;
+  if (!clientId) return;
+  await db.from("reserva_cola").update({ user_id: userId })
+    .eq("client_id", clientId).is("user_id", null).in("estado", ["en_cola", "ofrecida"]);
+}
+
+/** Manual Agenda sessions where this client is waiting; visible to nobody else. */
+export async function misColasManuales(
+  centroId: string,
+  userId: string,
+): Promise<{ clave: string; block: ManualQueueBlock }[]> {
+  await vincularColaDeUsuario(centroId, userId);
+  const { data } = await centroDb(centroId).from("reserva_cola").select("clave")
+    .eq("user_id", userId).in("estado", ["en_cola", "ofrecida"])
+    .like("clave", `${MANUAL_QUEUE_PREFIX}%`).gte("fecha", hoyIso());
+  const out: { clave: string; block: ManualQueueBlock }[] = [];
+  for (const clave of new Set(((data ?? []) as { clave: string }[]).map((entry) => entry.clave))) {
+    const block = await manualQueueBlock(centroId, clave.slice(MANUAL_QUEUE_PREFIX.length));
+    if (block) out.push({ clave, block });
+  }
+  return out;
+}
+
 /** Estado de la cola para cada clave, desde el punto de vista de un cliente. */
 export async function colaInfoParaUsuario(
   centroId: string,
   userId: string,
 ): Promise<Map<string, ColaInfo>> {
+  await vincularColaDeUsuario(centroId, userId);
   const entries = await activasDelCentro(centroId);
   const porClave = new Map<string, ColaEntry[]>();
   for (const e of entries) {
@@ -338,6 +462,120 @@ export async function colaInfoParaUsuario(
   return out;
 }
 
+/**
+ * Si delante hay una oferta viva sin contador (no tenía a nadie detrás),
+ * el plazo de confirmación arranca ahora que existe alguien esperando.
+ */
+async function iniciarPlazoDeOfertaViva(
+  centroId: string,
+  cfg: ColaConfig,
+  lista: ColaEntry[],
+  servicioSlug: string | null,
+): Promise<void> {
+  const db = centroDb(centroId);
+  const oferta = lista.find((e) => e.estado === "ofrecida" && !e.expira_at);
+  if (!oferta || !cfg.caducidadActiva || lista.indexOf(oferta) === lista.length - 1) return;
+  const minutos = colaTiempoParaServicio(cfg, oferta.servicio_slug ?? servicioSlug);
+  if (minutos <= 0) return;
+  const expira = new Date(Date.now() + minutos * 60_000).toISOString();
+  await (db as any).from("reserva_cola").update({ expira_at: expira }).eq("id", oferta.id);
+  await (db as any).from("notificaciones").delete().eq("session_id", oferta.id);
+  await notificar(centroId, [
+    {
+      userId: oferta.user_id,
+      tipo: "cola_plaza_libre",
+      titulo: "Alguien más se ha apuntado a la cola",
+      mensaje: `Ahora tienes ${colaTiempoLabel(minutos)} para confirmar tu plaza del ${describe(
+        oferta.fecha,
+        oferta.hora_inicio,
+      )}`,
+      sessionId: oferta.id,
+    },
+  ]);
+}
+
+/**
+ * El centro apunta a un cliente a la cola. La entrada es idéntica a la que crea
+ * el propio cliente; sin acceso a la app queda sin usuario y nadie recibe avisos.
+ */
+export async function centroApuntarEnCola(
+  centroId: string,
+  input: { clave?: string | null; sessionId?: string | null; clientId: string },
+): Promise<{ clave: string; posicion: number }> {
+  const db = centroDb(centroId);
+  const cfg = await getColaConfig(centroId);
+  if (!cfg.activa) throw new Error("Activa la cola de espera en Configuración → Funcionamiento para usarla");
+  await procesarCaducidades(centroId);
+
+  let clave = input.clave ?? null;
+  if (!clave && input.sessionId) {
+    const { data: row } = await db.from("sessions")
+      .select("id,group_id,fecha,hora_inicio,slot_instance_id").eq("id", input.sessionId).maybeSingle();
+    if (!row) throw new Error("Guarda la sesión antes de añadir clientes a la cola");
+    clave = row.group_id
+      ? `${row.group_id}|${row.fecha}|${row.hora_inicio}`
+      : row.slot_instance_id
+        ? `hueco|${row.slot_instance_id}`
+        : (await manualClaveDeFila(centroId, row.id, row.fecha)) ?? manualQueueKey(row.id);
+  }
+  if (!clave) throw new Error("Guarda la sesión antes de añadir clientes a la cola");
+
+  const info = await slotInfo(centroId, clave);
+  if (!info) throw new Error("Esta sesión ya no está disponible");
+  const { data: cliente } = await db.from("clients").select("id,nombre").eq("id", input.clientId).maybeSingle();
+  if (!cliente) throw new Error("Cliente no encontrado");
+  if (info.clientIds.includes(input.clientId)) throw new Error("Este cliente ya tiene una reserva en esta sesión");
+  const activeQueue = await colaDeSesion(centroId, clave);
+  if (activeQueue.some((entry) => entry.client_id === input.clientId)) throw new Error("Este cliente ya está en la cola de esta sesión");
+  if (availableBookingPlaces(info.capacidad, info.ocupadas, activeQueue.length) > 0) {
+    throw new Error("Todavía quedan plazas libres: añade al cliente en Reservados");
+  }
+
+  const { data: perfil } = await db.from("client_profiles").select("id")
+    .eq("client_id", input.clientId).eq("activo", true).limit(1).maybeSingle();
+  const userId = (perfil as { id: string } | null)?.id ?? null;
+  const { error } = await (db as any).from("reserva_cola").insert({
+    client_id: input.clientId,
+    user_id: userId,
+    clave,
+    servicio_slug: info.servicioSlug,
+    group_id: info.groupId,
+    fecha: info.fecha,
+    hora_inicio: info.horaInicio,
+    hora_fin: info.horaFin,
+    estado: "en_cola",
+  });
+  if (error) throw new Error(error.message);
+
+  const lista = await colaDeSesion(centroId, clave);
+  const posicion = lista.findIndex((entry) => entry.client_id === input.clientId) + 1;
+  await iniciarPlazoDeOfertaViva(centroId, cfg, lista, info.servicioSlug);
+  await notificar(centroId, [{
+    userId,
+    tipo: "sesion_asignada",
+    titulo: "El centro te ha apuntado a una cola",
+    mensaje: `Estás en la cola de la sesión del ${describe(info.fecha, info.horaInicio)}, posición ${posicion || lista.length}º. Te avisaremos si queda una plaza libre`,
+  }]);
+  return { clave, posicion: posicion || lista.length };
+}
+
+/** El centro retira a un cliente de la cola. Si tenía la plaza ofrecida, pasa al siguiente. */
+export async function centroQuitarDeCola(centroId: string, colaId: string): Promise<void> {
+  const db = centroDb(centroId);
+  const { data } = await db.from("reserva_cola").select("*").eq("id", colaId).maybeSingle();
+  const entry = data as ColaEntry | null;
+  if (!entry || (entry.estado !== "en_cola" && entry.estado !== "ofrecida")) return;
+  await (db as any).from("reserva_cola").delete().eq("id", entry.id);
+  await (db as any).from("notificaciones").delete().eq("session_id", entry.id);
+  await notificar(centroId, [{
+    userId: entry.user_id,
+    tipo: "reserva_cancelada",
+    titulo: "El centro te ha quitado de una cola",
+    mensaje: `Ya no estás en la cola de la sesión del ${describe(entry.fecha, entry.hora_inicio)}`,
+  }]);
+  if (entry.estado === "ofrecida") await ofrecerPlazaSiguiente(centroId, entry.clave);
+}
+
 /** El cliente entra en la cola de una sesión completa. */
 export async function apuntarseEnCola(
   userId: string,
@@ -347,6 +585,8 @@ export async function apuntarseEnCola(
   const db = centroDb(centroId);
   const cfg = await getColaConfig(centroId);
   if (!cfg.activa) throw new Error("La cola de espera no está disponible");
+  // Sessions the centre has not published only take queue entries from the centre.
+  if (clave.startsWith(MANUAL_QUEUE_PREFIX)) throw new Error("Esta sesión no está disponible");
 
   await procesarCaducidades(centroId);
 
@@ -390,38 +630,9 @@ export async function apuntarseEnCola(
   });
   if (error) throw new Error(error.message);
 
-  const { data: cola } = await (db as any)
-    .from("reserva_cola")
-    .select("id,user_id,estado,expira_at,servicio_slug,fecha,hora_inicio")
-    .eq("clave", clave)
-    .in("estado", ["en_cola", "ofrecida"])
-    .order("created_at", { ascending: true });
-  const lista = (cola ?? []) as ColaEntry[];
+  const lista = await colaDeSesion(centroId, clave);
   const posicion = lista.findIndex((e) => e.user_id === userId) + 1;
-
-  // Si delante hay una oferta viva sin contador (no tenía a nadie detrás),
-  // el plazo de confirmación arranca ahora que existe alguien esperando.
-  const oferta = lista.find((e) => e.estado === "ofrecida" && !e.expira_at);
-  if (oferta && cfg.caducidadActiva) {
-    const minutos = colaTiempoParaServicio(cfg, oferta.servicio_slug ?? info.servicioSlug);
-    if (minutos > 0) {
-      const expira = new Date(Date.now() + minutos * 60_000).toISOString();
-      await (db as any).from("reserva_cola").update({ expira_at: expira }).eq("id", oferta.id);
-      await (db as any).from("notificaciones").delete().eq("session_id", oferta.id);
-      await notificar(centroId, [
-        {
-          userId: oferta.user_id,
-          tipo: "cola_plaza_libre",
-          titulo: "Alguien más se ha apuntado a la cola",
-          mensaje: `Ahora tienes ${colaTiempoLabel(minutos)} para confirmar tu plaza del ${describe(
-            oferta.fecha,
-            oferta.hora_inicio,
-          )}`,
-          sessionId: oferta.id,
-        },
-      ]);
-    }
-  }
+  await iniciarPlazoDeOfertaViva(centroId, cfg, lista, info.servicioSlug);
 
   return {
     posicion: posicion || lista.length,

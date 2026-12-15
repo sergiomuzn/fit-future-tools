@@ -16,7 +16,7 @@ import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors"
 import { useServicios } from "@/lib/servicios";
 import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
 import { useBehaviorConfig } from "@/lib/behavior-config";
-import { hasOnlineBookingDistinction, normalizeQueueKey, sessionQueueKey } from "./online-booking";
+import { agendaManualQueueKeys, hasOnlineBookingDistinction, normalizeQueueKey, sessionQueueKey } from "./online-booking";
 import { agendaBlockMembers, useOnlineAgendaVisibility } from "./use-online-bookings";
 
 interface Props {
@@ -130,6 +130,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
     }
     return m;
   }, [colaSemana]);
+  const manualQueueKeys = useMemo(() => agendaManualQueueKeys(sessions, colaSemana), [sessions, colaSemana]);
   const clientMap = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
   const trainerMap = useMemo(() => new Map(trainers.map((t) => [t.id, t])), [trainers]);
   const { data: servicios = [] } = useServicios();
@@ -264,7 +265,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                       (session as any).servicio_slug ??
                       (isGroup ? servicioGrupoSlug : "") ??
                       "";
-                    const colaKey = sessionQueueKey(session);
+                    const colaKey = sessionQueueKey(session, manualQueueKeys);
                     const enCola = colaKey ? colaCounts.get(colaKey) ?? 0 : 0;
                     const presentationMembers = agendaQueuePresentationMembers(session, agendaPresentationMembers(session, sessions),
                       colaSemana.filter((entry) => colaKey !== null && normalizeQueueKey(entry.clave) === colaKey));

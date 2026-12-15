@@ -1,6 +1,7 @@
 import { OnlineCancellationTime } from "./online-cancellation-time";
 import { SessionClientStripe } from "@/components/clients/session-client-stripe";
 import { QueueOfferStatus } from "./queue-offer-status";
+import { QueueAddClient, QueueRemoveMenu } from "./session-queue-editor";
 import { sessionSharedNote } from "@/lib/session-note-presentation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -86,6 +87,8 @@ interface Props {
   isNew?: boolean;
   reservas: PanelReserva[];
   queueKey?: string | null;
+  /** Persisted manual session row: lets the centre start its queue when it has none yet. */
+  queueSessionId?: string | null;
   queueCount?: number;
   estadoInicial?: SesionEstado;
   porConfirmarInicial?: boolean;
@@ -120,6 +123,7 @@ export function HuecoPanel({
   isNew = false,
   reservas,
   queueKey = null,
+  queueSessionId = null,
   queueCount = 0,
   estadoInicial,
   porConfirmarInicial = false,
@@ -507,7 +511,7 @@ export function HuecoPanel({
                     <div className="flex min-h-10 items-center justify-between gap-2 py-1.5">
                     {tab === "reservados" && <SessionClientStripe clientId={item.clientId} servicioSlug={servicioSlug} prueba={!!item.reserva && esPruebaReserva(item.reserva as PanelReserva)} fullHeight />}
                     <button type="button" onClick={() => abrirPerfil(item.clientId)} className="min-w-0 break-words text-left text-sm font-medium hover:underline">{item.nombre}</button>
-                    {tab === "cola" && <QueueOfferStatus estado={item.estadoCola} expiraAt={item.expiraAt} />}
+                    {tab === "cola" && <div className="ml-auto flex shrink-0 items-center gap-1"><QueueOfferStatus estado={item.estadoCola} expiraAt={item.expiraAt} /><QueueRemoveMenu colaId={item.id} nombre={item.nombre} /></div>}
                     {"unregistered" in item && !!item.unregistered && <span className="shrink-0 rounded border border-dashed px-1 text-[10px] text-muted-foreground">No registrado</span>}
                     {tab === "reservados" && "reserva" in item && !!item.reserva && <DropdownMenu>
                       <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="ml-auto h-8 w-8 shrink-0" aria-label={`Opciones de ${item.nombre}`} title="Opciones del cliente"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
@@ -536,6 +540,7 @@ export function HuecoPanel({
                     {tab === "cancelados" && item.incidencia?.trim() && <div className="border-t pb-2 pt-2 text-xs"><span className="font-medium text-muted-foreground">Incidencia</span><p className="mt-1 whitespace-pre-wrap break-words">{item.incidencia}</p></div>}
                   </div>
                 ))}
+                {tab === "cola" && <QueueAddClient target={isNew ? null : queueKey ? { clave: queueKey } : queueSessionId ? { sessionId: queueSessionId } : null} servicioSlug={servicioSlug} />}
                 {tab === "reservados" && pickerValues.map((value, row) => (
                   <div key={`free-${row}`} className="flex min-w-0 items-start gap-2"><div className="relative min-w-0 flex-1 [&>div>div>input]:rounded-l-none"><SessionClientStripe clientId={value} servicioSlug={servicioSlug} prueba={!!value && !!pruebaNuevos[value]} />
                     <ClientPicker

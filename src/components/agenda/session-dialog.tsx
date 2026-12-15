@@ -1,6 +1,9 @@
 import { OnlineCancellationTime } from "./online-cancellation-time";
 import { saveReservedSessionNote } from "./save-reserved-session-note";
 import { QueueOfferStatus } from "./queue-offer-status";
+import { QueueAddClient, QueueRemoveMenu } from "./session-queue-editor";
+import { manualQueueKeyFor } from "@/lib/manual-queue-key";
+import { offerManualQueuePlaces } from "./offer-manual-queue";
 import { removeOnlineReservationNow } from "./cancel-online-reservation";
 import { immediateOnlineRemoval } from "./remove-session-client";
 import { sessionReplacementId } from "@/lib/session-replacement";
@@ -129,20 +132,19 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
   });
   const isSeries = !isNew && !!recurrenciaId && futureSiblings.length > 0;
 
-  const queueKey = session ? sessionQueueKey(session as Session) : null;
-  const { data: queueClients = [] } = useQuery({
-    queryKey: ["session-editor-queue", session?.fecha, queueKey],
-    enabled: open && !!queueKey && !!session?.fecha,
+  const { data: queueDay = [] } = useQuery({
+    queryKey: ["session-editor-queue", session?.fecha],
+    enabled: open && !!session?.id && !!session?.fecha,
     staleTime: 0,
     refetchInterval: 15_000,
     queryFn: async () => {
-      if (!queueKey || !session?.fecha) return [];
+      if (!session?.fecha) return [];
       const { data, error } = await supabase.from("reserva_cola")
         .select("id,client_id,clave,estado,expira_at,clients(nombre)")
         .eq("fecha", session.fecha).in("estado", ["en_cola", "ofrecida"])
         .order("created_at").order("id");
       if (error) throw error;
-      return (data ?? []).filter((row) => normalizeQueueKey(row.clave) === queueKey);
+      return data ?? [];
     },
   });
 
@@ -166,6 +168,15 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
     gcTime: 0,
     refetchOnMount: "always",
   });
+
+  // Sesiones no propagadas: su cola va anclada a una fila exacta del bloque.
+  const queueKey = session
+    ? sessionQueueKey(session as Session) ?? manualQueueKeyFor(
+        [...(session.id ? [session.id] : []), ...(groupMembersData ?? []).map((row) => row.id)],
+        queueDay.map((row) => row.clave),
+      )
+    : null;
+  const queueClients = queueKey ? queueDay.filter((row) => normalizeQueueKey(row.clave) === queueKey) : [];
 
   // Configuración de funcionamiento del centro (para valores por defecto al crear).
   const behaviorCfg = useBehaviorConfig();
@@ -1023,6 +1034,10 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
     void qc.invalidateQueries({ queryKey: ["sessions-past"] });
     qc.removeQueries({ queryKey: ["group-members"] });
     qc.removeQueries({ queryKey: ["series-future-rows"] });
+    // Sesión no propagada: una plaza liberada al guardar pasa a su cola.
+    if (session?.id && !session.slot_instance_id && !session.group_id) {
+      void offerManualQueuePlaces([session.id, ...(groupMembersData ?? []).map((row) => row.id)]).catch(() => {});
+    }
     setScopeAsk(false);
     onClose();
   }
@@ -1204,14 +1219,15 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
           </div>
 
 
-          {queueClients.length > 0 && <div className="space-y-2">
+          {!isNew && <div className="space-y-2">
             <Label>En cola ({queueClients.length})</Label>
             {queueClients.map((row) => <div key={row.id} className="relative rounded-md border bg-muted/35 px-3">
               <div className="flex min-h-10 items-center justify-between gap-2 py-1.5">
                 <span className="min-w-0 break-words text-sm font-medium">{row.clients?.nombre ?? "Cliente"}</span>
-                <QueueOfferStatus estado={row.estado} expiraAt={row.expira_at} />
+                <div className="ml-auto flex shrink-0 items-center gap-1"><QueueOfferStatus estado={row.estado} expiraAt={row.expira_at} /><QueueRemoveMenu colaId={row.id} nombre={row.clients?.nombre ?? "Cliente"} /></div>
               </div>
             </div>)}
+            <QueueAddClient target={queueKey ? { clave: queueKey } : session?.id ? { sessionId: session.id } : null} servicioSlug={servicioSlug} />
           </div>}
           {(cancelledRows.length > 0 || draftCancelled.length > 0) && <div className="space-y-2">
             <Label>Cancelados ({cancelledRows.length + draftCancelled.length})</Label>

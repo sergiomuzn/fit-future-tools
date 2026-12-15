@@ -852,7 +852,7 @@ export type Database = {
           id: string
           ofrecida_at: string | null
           servicio_slug: string | null
-          user_id: string
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -869,7 +869,7 @@ export type Database = {
           id?: string
           ofrecida_at?: string | null
           servicio_slug?: string | null
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           centro_id?: string
@@ -885,7 +885,7 @@ export type Database = {
           id?: string
           ofrecida_at?: string | null
           servicio_slug?: string | null
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {

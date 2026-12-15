@@ -11,6 +11,7 @@ import { reservedSessionPlaces } from "@/lib/session-places";
 import { newCancellationIncidence } from "@/lib/reserved-session-note";
 import { saveReservedSessionNote } from "./save-reserved-session-note";
 import { sessionReplacementId } from "@/lib/session-replacement";
+import { offerManualQueuePlaces } from "./offer-manual-queue";
 
 /** Called only by Save: edit-time actions never write rows or emit notices. */
 export async function saveSessionClients(qc: QueryClient, rows: Session[], draft: HuecoPanelDraft, base: Session) {
@@ -101,5 +102,8 @@ export async function saveSessionClients(qc: QueryClient, rows: Session[], draft
   // El centro ha marcado que ha cancelado el propio cliente: no se le avisa.
   if (notices.length) void notificarReservasCanceladas({ data: { sessionIds: notices, origen: "cliente" } }).catch(() => {});
   if (queueKeys.size) void ofrecerPlazasLiberadas({ data: { claves: [...queueKeys] } }).catch(() => {});
+  // Manual sessions: a place freed here goes to the queue the centre built for them.
+  const freed = draft.cancelledClients.some((c) => c.sessionId) || changes.removed.length > 0;
+  if (freed && !base.slot_instance_id && !base.group_id) void offerManualQueuePlaces(next.map((row) => row.id)).catch(() => {});
   return saveReservedSessionNote(qc, next, base, draft.notas);
 }

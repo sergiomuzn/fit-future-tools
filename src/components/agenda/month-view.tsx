@@ -15,7 +15,7 @@ import { useCenterConfig, getDayScheduleFor } from "@/lib/center-schedule";
 import { useServicios } from "@/lib/servicios";
 import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
 import { useBehaviorConfig } from "@/lib/behavior-config";
-import { hasOnlineBookingDistinction, normalizeQueueKey, sessionQueueKey } from "./online-booking";
+import { agendaManualQueueKeys, hasOnlineBookingDistinction, normalizeQueueKey, sessionQueueKey } from "./online-booking";
 import { agendaBlockMembers, useOnlineAgendaVisibility } from "./use-online-bookings";
 
 interface Props {
@@ -88,6 +88,7 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
     }
     return counts;
   }, [colaMes]);
+  const manualQueueKeys = useMemo(() => agendaManualQueueKeys(sessions, colaMes), [sessions, colaMes]);
   const { data: servicios = [] } = useServicios();
   const servicioCapMap = useMemo(
     () => new Map(servicios.map((s) => [s.slug, Math.max(1, s.capacidad_default ?? 1)])),
@@ -196,7 +197,7 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                       (s as any).servicio_slug ??
                       (isGroup ? servicioGrupoSlug : "") ??
                       "";
-                    const colaKey = sessionQueueKey(s);
+                    const colaKey = sessionQueueKey(s, manualQueueKeys);
                     const enCola = colaKey ? colaCounts.get(colaKey) ?? 0 : 0;
                     const presentationMembers = agendaQueuePresentationMembers(s, agendaPresentationMembers(s, sessions),
                       colaMes.filter((entry) => colaKey !== null && normalizeQueueKey(entry.clave) === colaKey));

@@ -19,7 +19,7 @@ import { automaticSessionState, sessionBlockSummary, sessionBlockKey } from "@/l
 import { agendaBlockMembers } from "./use-online-bookings";
 import { blockAllTrial } from "@/lib/session-trial";
 import { visibleAgendaSessions } from "./session-visibility";
-import { hasOnlineBookingDistinction, isSelfBooking, normalizeQueueKey, sessionQueueKey } from "./online-booking";
+import { agendaManualQueueKeys, hasOnlineBookingDistinction, isSelfBooking, normalizeQueueKey, sessionQueueKey } from "./online-booking";
 import { requiresDeletionReason } from "@/lib/centre-cancellation";
 import { deleteSlotSession } from "@/lib/delete-slot-session.functions";
 import { clientRemovalAction, EMPTY_SESSION_CLIENT } from "./remove-session-client";
@@ -359,6 +359,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
     }
     return m;
   }, [colaDia]);
+  const manualQueueKeys = useMemo(() => agendaManualQueueKeys(sessions, colaDia), [sessions, colaDia]);
 
   const { data: clients = [] } = useQuery({
     queryKey: ["clients"],
@@ -1501,7 +1502,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
               const multiPlaza = plazas > 1;
               const renovarSufijo = (_clientId: string | null | undefined) => "";
               const summary = sessionBlockSummary(agendaBlockMembers(session, sessions), behavior.graciaAutoRealizadaMin);
-              const colaKey = sessionQueueKey(session);
+              const colaKey = sessionQueueKey(session, manualQueueKeys);
               const enCola = colaKey ? colaCounts.get(colaKey) ?? 0 : 0;
               const presentationMembers = agendaQueuePresentationMembers(session, agendaPresentationMembers(session, sessions),
                 colaDia.filter((entry) => colaKey !== null && normalizeQueueKey(entry.clave) === colaKey));
@@ -1705,8 +1706,9 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
             servicios={servicios}
             isNew={isNewPanel}
             reservas={activos.map((x) => ({ id: x.id, client_id: x.client_id, titulo: x.titulo, clients: x.client_id ? { nombre: clientMap.get(x.client_id)?.nombre ?? "Cliente" } : null, pending: !!x.por_confirmar, prueba: x.tipo === "prueba", online: !!(x as any).booked_by_user_id && (x as any).booking_tipo !== "centro" }))}
-            queueKey={ps ? sessionQueueKey(ps) : null}
-            queueCount={ps ? colaCounts.get(sessionQueueKey(ps) ?? "") ?? 0 : 0}
+            queueKey={ps ? sessionQueueKey(ps, manualQueueKeys) : null}
+            queueSessionId={ps && !isNewPanel && !(ps as any).__cola ? ps.id : null}
+            queueCount={ps ? colaCounts.get(sessionQueueKey(ps, manualQueueKeys) ?? "") ?? 0 : 0}
             estadoInicial={est}
             porConfirmarInicial={!!ps?.por_confirmar && !(ps as any)?.__cola}
             notasIniciales={ps?.incidencia}

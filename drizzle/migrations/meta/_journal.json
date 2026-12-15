@@ -169,6 +169,13 @@
       "when": 1797261920426,
       "tag": "0023_close_completed_first_trial_bono",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797346623109,
+      "tag": "0024_centre_manual_queue_entries",
+      "breakpoints": true
     }
   ]
 }
