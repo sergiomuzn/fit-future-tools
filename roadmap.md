@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Unificar la excepción Gympass de grupos reducidos en Bonos y avisos de sesión: 22 pruebas correctas y bono de Ana Hormaechea verificado como Activo, sin Agotado, con restantes ocultos; sin cambiar saldos. La excepción existente de Agenda se conserva por servicio.
+
 - [x] Comprobar varias facturas con saldo pendiente: mismo día, fechas diferentes y alta conjunta acumulan 3+8+4+1=16; una asistencia y renovación dejan 23. Un único bono activo por servicio, históricos conservados y otro servicio sin cambios; datos temporales revertidos.
 
 - [x] Comprobar aislamiento de la primera prueba: ocho combinaciones con/sin factura y bono provisional, contratación antes/después, edición, cancelación, borrado y renovación pasan con datos revertidos. Corregido el cierre del bono de prueba en 1 consumida, 0 restantes e inactivo, sin cambiar saldos históricos.

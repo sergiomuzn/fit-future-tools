@@ -25,10 +25,10 @@ type BonoBalance = {
 type BalanceCatalogo = { id: string; tipo: string; nombre?: string | null; modalidad?: string | null };
 
 /** Custom catalogue types can still represent Gympass (e.g. reduced groups). */
-function isGympassBono(bono: BonoBalance, catalogo: readonly BalanceCatalogo[]): boolean {
+export function isGympassBono(bono: Pick<BonoBalance, "bono_catalogo_id" | "tipo" | "ultimo_bono_nombre">, catalogo: readonly BalanceCatalogo[]): boolean {
   const item = catalogo.find((c) => c.id === bono.bono_catalogo_id);
   const values = item ? [item.tipo, item.nombre, item.modalidad] : [bono.tipo, bono.ultimo_bono_nombre];
-  return values.some((value) => /\b(?:gympass|gimpas|wellhub)\b/i.test(value ?? ""));
+  return values.some((value) => /\b(?:gympass|gimpas|yimpas|wellhub)\b/i.test(value ?? ""));
 }
 
 /** Read the current bono balance without changing reservation/accounting rules. */

@@ -25,6 +25,7 @@ import { ArrowUpDown, Plus, Info, Search, X, SlidersHorizontal } from "lucide-re
 import { useConfirm } from "@/components/confirm-dialog";
 import { useColumnVisibility } from "@/components/columns-menu";
 import { useBehaviorConfig } from "@/lib/behavior-config";
+import { isGympassBono } from "@/lib/session-client-balance";
 
 const BONO_COLUMNS = [
   { key: "servicio", label: "Servicio" },
@@ -115,7 +116,7 @@ export function BonosPanel({ search, onSearchChange }: { search: string; onSearc
 
   const hoyISO = new Date().toISOString().slice(0, 10);
   /** Un bono con caducidad configurada que ya ha superado su fecha límite. */
-  const isCaducado = (b: ClientBono) => !!b.fecha_caducidad && b.fecha_caducidad < hoyISO;
+  const isCaducado = (b: ClientBono) => !isGympassBono(b, catalogo) && !!b.fecha_caducidad && b.fecha_caducidad < hoyISO;
 
   // Marca los bonos caducados y avisa al buzón del cliente (idempotente).
   useEffect(() => {
@@ -129,8 +130,7 @@ export function BonosPanel({ search, onSearchChange }: { search: string; onSearc
 
 
   function estadoRank(b: ClientBono): number {
-    const tipoBono = (catMap.get(b.bono_catalogo_id ?? "")?.tipo ?? b.tipo) as string | undefined;
-    const isGympass = tipoBono === "gympass";
+    const isGympass = isGympassBono(b, catalogo);
     const noBono = !b.bono_catalogo_id;
     if (!b.activo) return 2;
     if (isCaducado(b)) return 1;
@@ -176,7 +176,7 @@ export function BonosPanel({ search, onSearchChange }: { search: string; onSearc
     const t = (catMap.get(b.bono_catalogo_id ?? "")?.tipo ?? b.tipo) as string | undefined;
     // Los bonos de tipo "prueba" no se listan en Bonos (sólo en Clientes)
     if (t === "prueba") return false;
-    const isGympass = t === "gympass";
+    const isGympass = isGympassBono(b, catalogo);
     const noBono = !b.bono_catalogo_id;
     const activo = !isCaducado(b) && (isGympass || noBono || b.sesiones_disponibles > 0);
 
@@ -422,8 +422,7 @@ export function BonosPanel({ search, onSearchChange }: { search: string; onSearc
 
                 {show("teoricas") && <TableCell>
                   {g.bonos.map((b) => {
-                    const t = (catMap.get(b.bono_catalogo_id ?? "")?.tipo ?? b.tipo) as string | undefined;
-                    const isGympass = t === "gympass";
+                    const isGympass = isGympassBono(b, catalogo);
                     const noBono = !b.bono_catalogo_id;
                     return <div key={b.id} className={SUB}>{isGympass ? "—" : noBono ? 0 : b.sesiones_disponibles + b.sesiones_realizadas}</div>;
                   })}
@@ -433,8 +432,7 @@ export function BonosPanel({ search, onSearchChange }: { search: string; onSearc
                 </TableCell>}
                 {show("restantes") && <TableCell>
                   {g.bonos.map((b) => {
-                    const t = (catMap.get(b.bono_catalogo_id ?? "")?.tipo ?? b.tipo) as string | undefined;
-                    const isGympass = t === "gympass";
+                    const isGympass = isGympassBono(b, catalogo);
                     const noBono = !b.bono_catalogo_id;
                     return (
                       <div
@@ -456,8 +454,7 @@ export function BonosPanel({ search, onSearchChange }: { search: string; onSearc
                 </TableCell>}
                 {show("estado") && <TableCell>
                   {g.bonos.map((b) => {
-                    const t = (catMap.get(b.bono_catalogo_id ?? "")?.tipo ?? b.tipo) as string | undefined;
-                    const isGympass = t === "gympass";
+                    const isGympass = isGympassBono(b, catalogo);
                     const noBono = !b.bono_catalogo_id;
                     const caducado = isCaducado(b);
                     const activo = !caducado && (isGympass || noBono || b.sesiones_disponibles > 0);

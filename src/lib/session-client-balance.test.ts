@@ -1,9 +1,25 @@
 import { test } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
-import { DEFAULT_SHOW_SESSION_CLIENT_BALANCE, sessionClientBalance, parseSessionBalanceServices, showSessionBalanceForService } from "./session-client-balance";
+import { DEFAULT_SHOW_SESSION_CLIENT_BALANCE, sessionClientBalance, parseSessionBalanceServices, showSessionBalanceForService, isGympassBono } from "./session-client-balance";
 
 const bonos = [{ client_id: "client", activo: true, fecha_inicio: "2026-11-01", bono_catalogo_id: "pack", sesiones_disponibles: 7, servicio_slug: "personal" }];
 const catalogo = [{ id: "pack", tipo: "individual" }];
+
+test("reduced-group Gympass is exempt by catalogue name even with a custom type", () => {
+  const groups = [{ id: "pack", tipo: "grupos", nombre: "Gympass" }];
+  strictEqual(isGympassBono(bonos[0]!, groups), true);
+  strictEqual(isGympassBono(bonos[0]!, catalogo), false);
+  for (const sesiones_disponibles of [1, 0, -8]) {
+    strictEqual(sessionClientBalance(true, "client", [{ ...bonos[0]!, servicio_slug: "grupos", sesiones_disponibles }], groups, "grupos"), null);
+  }
+});
+
+test("uncatalogued Gympass and Yimpas passes are exempt without exempting ordinary groups", () => {
+  for (const ultimo_bono_nombre of ["Gympass", "Yimpas", "Wellhub"]) {
+    strictEqual(isGympassBono({ bono_catalogo_id: null, tipo: "grupos", ultimo_bono_nombre }, []), true);
+  }
+  strictEqual(isGympassBono({ bono_catalogo_id: null, tipo: "grupal", ultimo_bono_nombre: "2 días/semana" }, []), false);
+});
 
 test("remaining sessions are disabled by default", () => {
   strictEqual(DEFAULT_SHOW_SESSION_CLIENT_BALANCE, false);
