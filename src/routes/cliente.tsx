@@ -27,6 +27,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import {
   accesoIncluyeGrupos,
+  portalVisibleClasses,
 
   type ClaseGrupal,
   type ResumenCliente,
@@ -97,15 +98,18 @@ function ClientePortal() {
     refetchOnWindowFocus: true,
   });
 
-  const { data: clases = [], isLoading } = useQuery({
+  const { data: clasesDisponibles = [], isLoading } = useQuery({
     queryKey: ["portal-clases"],
     queryFn: () => fetchClases({ data: undefined }),
     refetchInterval: () => (qc.isMutating() > 0 ? false : 1000),
-    enabled: !!profile && accesoIncluyeGrupos(profile?.acceso),
+    enabled: !!profile,
     refetchOnWindowFocus: true,
   });
 
   const verGrupos = accesoIncluyeGrupos(profile?.acceso);
+  // Centre-added queues must be visible even with personal-only access;
+  // this does not grant access to the general group-class catalogue.
+  const clases = portalVisibleClasses(clasesDisponibles, profile?.acceso);
   // Las sesiones reservadas a nombre del cliente (por el centro o por él) se
   // muestran siempre, sea cual sea su tipo de acceso.
   const verPersonal = !!profile;
@@ -357,7 +361,7 @@ function ClientePortal() {
             {(isLoading || loadingPersonales) && (
               <p className="text-sm text-muted-foreground">Cargando reservas…</p>
             )}
-            {misReservas.length === 0 && personalesUnicas.length === 0 && !isLoading && !loadingPersonales && (
+            {misReservas.length === 0 && misColas.length === 0 && personalesUnicas.length === 0 && !isLoading && !loadingPersonales && (
               <p className="text-sm text-muted-foreground">Todavía no tienes reservas.</p>
             )}
             {misReservas.length + personalesUnicas.length > 0 && (

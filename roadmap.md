@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Cola manual desde los dos menús de sesión, identidad exacta y sesiones no propagadas privadas: añadir, quitar, indicador, liberar plaza y confirmar desde portal personal comprobados con clientes temporales eliminados. 43 pruebas de identidad, capacidad y visibilidad pasan; correos reales no comprobados.
+
 - [x] Unificar la excepción Gympass de grupos reducidos en Bonos y avisos de sesión: 22 pruebas correctas y bono de Ana Hormaechea verificado como Activo, sin Agotado, con restantes ocultos; sin cambiar saldos. La excepción existente de Agenda se conserva por servicio.
 
 - [x] Comprobar varias facturas con saldo pendiente: mismo día, fechas diferentes y alta conjunta acumulan 3+8+4+1=16; una asistencia y renovación dejan 23. Un único bono activo por servicio, históricos conservados y otro servicio sin cambios; datos temporales revertidos.

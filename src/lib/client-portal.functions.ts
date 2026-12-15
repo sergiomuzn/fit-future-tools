@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { portalVisibleClasses } from "./client-portal-types";
 import type {
   BonoTipoCliente,
   ClaseGrupal,
@@ -78,8 +79,10 @@ export const listClases = createServerFn({ method: "POST" })
     const { getPortalProfile, listUpcomingClasses } = await import("./client-portal.server");
     const profile = await getPortalProfile(context.userId);
     if (!profile) throw new Error("Cuenta de cliente no activa");
-    if (profile.acceso === "personal") return [];
-    return listUpcomingClasses(context.userId);
+    const clases = await listUpcomingClasses(context.userId);
+    // Personal-only clients still see queues explicitly assigned by the centre,
+    // without gaining access to the general group-class catalogue.
+    return portalVisibleClasses(clases, profile.acceso);
   });
 
 export const listSesionesPersonales = createServerFn({ method: "POST" })

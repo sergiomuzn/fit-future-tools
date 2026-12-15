@@ -100,6 +100,13 @@ export function accesoIncluyeGrupos(acceso?: string | null): boolean {
   return acceso === "ambos" || acceso.split(",").map((s) => s.trim()).includes("grupos");
 }
 
+/** Assigned reservations and queues stay visible without granting group-catalogue access. */
+export function portalVisibleClasses<T extends { reservada: boolean; colaEstado?: string | null }>(
+  clases: readonly T[], acceso?: string | null,
+): T[] {
+  return clases.filter((clase) => accesoIncluyeGrupos(acceso) || clase.reservada || !!clase.colaEstado);
+}
+
 export function accesoIncluyePersonal(acceso?: string | null): boolean {
   if (!acceso) return false;
   return acceso === "ambos" || acceso.split(",").map((s) => s.trim()).includes("personal");
