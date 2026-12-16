@@ -17,7 +17,7 @@ export function QueueDraftPicker({ rows, onChange, servicioSlug }: { rows: Queue
   const [resetKey, setResetKey] = useState(0);
   return <div className="space-y-2">
     {rows.map((row) => <div key={row.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5">
-      <span className="min-w-0 text-sm">{row.nombre}<span className="ml-2 text-xs text-muted-foreground">Sin guardar</span></span>
+      <span className="min-w-0 text-sm">{row.nombre}</span>
       <Button type="button" variant="ghost" size="icon" aria-label={`Quitar a ${row.nombre} de la cola pendiente`} onClick={() => onChange(rows.filter((item) => item.id !== row.id))}><UserMinus className="h-4 w-4" /></Button>
     </div>)}
     <ClientPicker key={resetKey} value={null} hideClearButton {...(servicioSlug ? { servicioSlug } : {})} onChange={(id, client) => {
