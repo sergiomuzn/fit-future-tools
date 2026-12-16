@@ -20,8 +20,6 @@ export function QueueDraftPicker({ rows, onChange, servicioSlug }: { rows: Queue
       <span className="min-w-0 text-sm">{row.nombre}<span className="ml-2 text-xs text-muted-foreground">Sin guardar</span></span>
       <Button type="button" variant="ghost" size="icon" aria-label={`Quitar a ${row.nombre} de la cola pendiente`} onClick={() => onChange(rows.filter((item) => item.id !== row.id))}><UserMinus className="h-4 w-4" /></Button>
     </div>)}
-    <span className="text-[10px] font-bold uppercase text-muted-foreground">Añadir cliente a la cola</span>
-    <p className="text-xs text-muted-foreground">Puedes añadir clientes ahora. Se incorporarán a la cola al pulsar Guardar.</p>
     <ClientPicker key={resetKey} value={null} hideClearButton {...(servicioSlug ? { servicioSlug } : {})} onChange={(id, client) => {
       if (!id || !client) return;
       onChange(addQueueDraftClient(rows, { id, nombre: client.nombre }));
