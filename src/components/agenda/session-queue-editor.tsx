@@ -44,6 +44,7 @@ export function QueueAddClient({ target, servicioSlug }: { target: QueueTarget |
   return (
     <div className="space-y-1" aria-busy={busy}>
       <span className="text-[10px] font-bold uppercase text-muted-foreground">Añadir cliente a la cola</span>
+      <p className="text-xs text-muted-foreground">Se añade al momento, sin pulsar Guardar.</p>
       <ClientPicker key={resetKey} value={null} hideClearButton {...(servicioSlug ? { servicioSlug } : {})} onChange={(clientId) => void onPick(clientId)} />
     </div>
   );

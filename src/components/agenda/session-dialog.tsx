@@ -2,6 +2,7 @@ import { OnlineCancellationTime } from "./online-cancellation-time";
 import { saveReservedSessionNote } from "./save-reserved-session-note";
 import { QueueOfferStatus } from "./queue-offer-status";
 import { QueueAddClient, QueueRemoveMenu } from "./session-queue-editor";
+import { sessionQueueTarget } from "@/lib/session-queue-target";
 import { manualQueueKeyFor } from "@/lib/manual-queue-key";
 import { offerManualQueuePlaces } from "./offer-manual-queue";
 import { removeOnlineReservationNow } from "./cancel-online-reservation";
@@ -1227,7 +1228,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
                 <div className="ml-auto flex shrink-0 items-center gap-1"><QueueOfferStatus estado={row.estado} expiraAt={row.expira_at} /><QueueRemoveMenu colaId={row.id} nombre={row.clients?.nombre ?? "Cliente"} /></div>
               </div>
             </div>)}
-            <QueueAddClient target={queueKey ? { clave: queueKey } : session?.id ? { sessionId: session.id } : null} servicioSlug={servicioSlug} />
+            <QueueAddClient target={sessionQueueTarget(queueKey, session?.id, isNew)} servicioSlug={servicioSlug} />
           </div>}
           {(cancelledRows.length > 0 || draftCancelled.length > 0) && <div className="space-y-2">
             <Label>Cancelados ({cancelledRows.length + draftCancelled.length})</Label>

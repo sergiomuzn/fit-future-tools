@@ -2,6 +2,7 @@ import { OnlineCancellationTime } from "./online-cancellation-time";
 import { SessionClientStripe } from "@/components/clients/session-client-stripe";
 import { QueueOfferStatus } from "./queue-offer-status";
 import { QueueAddClient, QueueRemoveMenu } from "./session-queue-editor";
+import { sessionQueueTarget } from "@/lib/session-queue-target";
 import { sessionSharedNote } from "@/lib/session-note-presentation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -540,7 +541,7 @@ export function HuecoPanel({
                     {tab === "cancelados" && item.incidencia?.trim() && <div className="border-t pb-2 pt-2 text-xs"><span className="font-medium text-muted-foreground">Incidencia</span><p className="mt-1 whitespace-pre-wrap break-words">{item.incidencia}</p></div>}
                   </div>
                 ))}
-                {tab === "cola" && <QueueAddClient target={isNew ? null : queueKey ? { clave: queueKey } : queueSessionId ? { sessionId: queueSessionId } : null} servicioSlug={servicioSlug} />}
+                {tab === "cola" && <QueueAddClient target={sessionQueueTarget(queueKey, queueSessionId, isNew)} servicioSlug={servicioSlug} />}
                 {tab === "reservados" && pickerValues.map((value, row) => (
                   <div key={`free-${row}`} className="flex min-w-0 items-start gap-2"><div className="relative min-w-0 flex-1 [&>div>div>input]:rounded-l-none"><SessionClientStripe clientId={value} servicioSlug={servicioSlug} prueba={!!value && !!pruebaNuevos[value]} />
                     <ClientPicker

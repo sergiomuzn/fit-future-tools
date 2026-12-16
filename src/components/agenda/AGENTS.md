@@ -11,3 +11,4 @@
 - Explicit propagated online-booking withdrawal uses the shared immediate action, excluding removed IDs from editor snapshots and drafts so later Save cannot restore or re-notify them; other edits remain staged.
 - Filter weekly repeat candidates through session-repetitions by recurrence/date or template-slot/date, including moved and cancelled occurrences; never merge independent same-time sessions or duplicate attendee rows.
 - Centre-created queues use shared immediate QueueAddClient/QueueRemoveMenu actions; manual queues anchor on exact session rows via manual-queue-key, resolve across exact editor members, and offer freed places after Save, so unpropagated sessions never become public.
+- Resolve both editors' queue targets with sessionQueueTarget: existing slot/group keys work without a saved booking, while manual drafts require a persisted row, preserving staged session edits.
