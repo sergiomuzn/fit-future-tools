@@ -341,20 +341,19 @@ function ClientePortal() {
           </TabsList>
 
           <TabsContent value="calendario">
-            {isLoading && verGrupos ? (
+            {isLoading && verGrupos && (
               <p className="text-sm text-muted-foreground">Cargando clases…</p>
-            ) : (
-              <CalendarioClases
-                clases={clases}
-                personales={personales}
-                onBook={(c) => pedirReserva(c)}
-                onCancel={(c) => c.miSesionId && setConfirmarCancel({ sessionId: c.miSesionId, key: c.key })}
-                pendingAction={pendingAction}
-                colaActiva={behavior.colaActiva}
-                colaBusy={colaBusy}
-                onCola={handleCola}
-              />
             )}
+            <CalendarioClases
+              clases={clases}
+              personales={personales}
+              onBook={(c) => pedirReserva(c)}
+              onCancel={(c) => c.miSesionId && setConfirmarCancel({ sessionId: c.miSesionId, key: c.key })}
+              pendingAction={pendingAction}
+              colaActiva={behavior.colaActiva}
+              colaBusy={colaBusy}
+              onCola={handleCola}
+            />
           </TabsContent>
 
           <TabsContent value="reservas" className="space-y-2">
