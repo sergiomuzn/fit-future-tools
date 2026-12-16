@@ -11,3 +11,4 @@
 - Explicit propagated online-booking withdrawal uses the shared immediate action, excluding removed IDs from editor snapshots and drafts so later Save cannot restore or re-notify them; other edits remain staged.
 - Filter weekly repeat candidates through session-repetitions by recurrence/date or template-slot/date, including moved and cancelled occurrences; never merge independent same-time sessions or duplicate attendee rows.
 - Stage centre queue additions locally with QueueDraftPicker in both editors, including unsaved manual sessions; Save creates/updates the current occurrence before saveQueueDraft adds clients through the authenticated queue action. Closing discards selections; existing queue removal remains explicit and immediate.
+- Gate queue joins through queueJoinBlocked: only client-origin joins require a full session; centre additions are never rejected for free places, so multi-place services behave like single-place ones.

@@ -14,3 +14,8 @@ export function queueOfferCandidates<T extends { estado: string }>(entries: T[],
   return entries.filter((entry) => entry.estado === "en_cola")
     .slice(0, availableBookingPlaces(capacity, occupied, offers));
 }
+
+/** Clients queue only for full sessions; the centre may queue anyone whatever the service or free places. */
+export function queueJoinBlocked(origin: "cliente" | "centro", capacity: number, occupied: number, queueTotal: number): boolean {
+  return origin === "cliente" && availableBookingPlaces(capacity, occupied, queueTotal) > 0;
+}

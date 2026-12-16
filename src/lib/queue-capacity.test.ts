@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { strictEqual } from "node:assert";
-import { availableBookingPlaces, canBookWithQueue, queueOfferCandidates } from "./queue-capacity";
+import { availableBookingPlaces, canBookWithQueue, queueJoinBlocked, queueOfferCandidates } from "./queue-capacity";
 
 describe("priority of queued clients", () => {
   it("holds the only free place for one waiting or offered client", () => {
@@ -39,5 +39,15 @@ describe("priority of queued clients", () => {
   it("does not offer an occupied place or a terminal queue entry", () => {
     strictEqual(queueOfferCandidates([{ estado: "en_cola" }], 1, 1).length, 0);
     strictEqual(queueOfferCandidates([{ estado: "aceptada" }, { estado: "caducada" }], 2, 0).length, 0);
+  });
+});
+describe("queueJoinBlocked", () => {
+  it("lets the centre queue a client in a multi-place session with free places", () => {
+    strictEqual(queueJoinBlocked("centro", 6, 2, 0), false);
+    strictEqual(queueJoinBlocked("centro", 1, 1, 0), false);
+  });
+  it("keeps clients out of the queue while places remain", () => {
+    strictEqual(queueJoinBlocked("cliente", 6, 2, 0), true);
+    strictEqual(queueJoinBlocked("cliente", 6, 5, 1), false);
   });
 });

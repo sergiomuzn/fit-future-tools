@@ -14,7 +14,7 @@ import {
   type ColaConfig,
 } from "./cola-espera";
 import { formatDateShort } from "./utils";
-import { availableBookingPlaces, canBookWithQueue, queueOfferCandidates } from "./queue-capacity";
+import { canBookWithQueue, queueJoinBlocked, queueOfferCandidates } from "./queue-capacity";
 import { sessionEditorMembers } from "./agenda-presentation-members";
 import { reservedSessionPlaces } from "./session-places";
 import { MANUAL_QUEUE_PREFIX, manualQueueKey } from "./manual-queue-key";
@@ -527,9 +527,6 @@ export async function centroApuntarEnCola(
   if (info.clientIds.includes(input.clientId)) throw new Error("Este cliente ya tiene una reserva en esta sesión");
   const activeQueue = await colaDeSesion(centroId, clave);
   if (activeQueue.some((entry) => entry.client_id === input.clientId)) throw new Error("Este cliente ya está en la cola de esta sesión");
-  if (availableBookingPlaces(info.capacidad, info.ocupadas, activeQueue.length) > 0) {
-    throw new Error("Todavía quedan plazas libres: añade al cliente en Reservados");
-  }
 
   const { data: perfil } = await db.from("client_profiles").select("id")
     .eq("client_id", input.clientId).eq("activo", true).limit(1).maybeSingle();
@@ -605,7 +602,7 @@ export async function apuntarseEnCola(
     throw new Error("Ya tienes una reserva en esta sesión");
   }
   const activeQueue = await colaDeSesion(centroId, clave);
-  if (availableBookingPlaces(info.capacidad, info.ocupadas, activeQueue.length) > 0) {
+  if (queueJoinBlocked("cliente", info.capacidad, info.ocupadas, activeQueue.length)) {
     throw new Error("Todavía quedan plazas libres");
   }
 
