@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useBehaviorConfig } from "@/lib/behavior-config";
 import { useCenterConfig } from "@/lib/center-schedule";
-import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors";
+import { sessionFillColor, colorCercaDeRojo, colorCercaDeAmbar, estadoColorOf } from "@/lib/colors";
 import { useServicios } from "@/lib/servicios";
 import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
 import {
@@ -1622,7 +1622,7 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
                     onClick={isUltraCompact ? undefined : (e) => e.stopPropagation()}
                   />
                   {cancelados > 0 && <span aria-label={`${cancelados} cancelaciones`} title={`Cancelados: ${cancelados}`} className={cn("absolute right-1 bottom-0.5 z-10 rounded-sm bg-state-cancelada px-1 text-[10px] font-semibold text-state-cancelada-fg shadow-sm", colorCercaDeRojo(fill ?? (estadoForColor === "cancelada" ? estadoColorOf(colores, "cancelada") : null)) && "ring-1 ring-background")}>{cancelados}</span>}
-                  {colaIndicador > 0 && <span aria-label={`${colaIndicador} en cola`} className={cn("absolute bottom-0.5 z-10 rounded-sm bg-state-cola px-1 text-[10px] font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-7" : "right-1")}>{colaIndicador}</span>}
+                  {colaIndicador > 0 && <span aria-label={`${colaIndicador} en cola`} className={cn("absolute bottom-0.5 z-10 rounded-sm bg-state-cola px-1 text-[10px] font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-7" : "right-1", colorCercaDeAmbar(fill ?? (estadoForColor === "renovacion" ? estadoColorOf(colores, "renovacion") : null)) && "ring-1 ring-background")}>{colaIndicador}</span>}
                   {isCompact ? (
                     <div className={cn("flex items-center h-full", isUltraCompact ? "gap-1" : "gap-1.5")}>
                       <div className={cn("shrink-0 font-semibold leading-none", isUltraCompact ? "text-[9px]" : "text-[11px]")}>

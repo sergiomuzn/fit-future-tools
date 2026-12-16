@@ -58,3 +58,19 @@ export function colorCercaDeRojo(color: string | null | undefined): boolean {
   if (s < 0.3 || l < 0.2 || l > 0.9) return false;
   return h <= 25 || h >= 300;
 }
+
+/**
+ * ¿El fondo es tan cercano al ámbar de la cola que el indicador de «en cola» se
+ * perdería? Cuentan naranjas y amarillos saturados (p. ej. el fondo de renovación),
+ * sobre los que el ámbar apenas se distingue.
+ * `true` → hay que conservarle el contorno claro; `false` → puede ir sin contorno.
+ * Un color que no se sabe interpretar se considera cercano, por seguridad.
+ */
+export function colorCercaDeAmbar(color: string | null | undefined): boolean {
+  if (!color?.trim()) return false;
+  const rgb = parseColorRgb(color);
+  if (!rgb) return true;
+  const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+  if (s < 0.3 || l < 0.2 || l > 0.9) return false;
+  return h >= 20 && h <= 55;
+}

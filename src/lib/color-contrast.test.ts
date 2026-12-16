@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
-import { colorCercaDeRojo, parseColorRgb } from "./color-contrast";
+import { colorCercaDeRojo, colorCercaDeAmbar, parseColorRgb } from "./color-contrast";
 
 test("parseColorRgb interpreta hex de 3 y 6 cifras", () => {
   deepStrictEqual(parseColorRgb("#fff"), [255, 255, 255]);
@@ -39,4 +39,22 @@ test("sin color no se añade contorno, y uno ilegible lo conserva", () => {
   strictEqual(colorCercaDeRojo(undefined), false);
   strictEqual(colorCercaDeRojo("   "), false);
   strictEqual(colorCercaDeRojo("oklch(0.6 0.21 25)"), true);
+});
+
+test("los ámbar y naranjas piden contorno, porque taparían el indicador de cola", () => {
+  strictEqual(colorCercaDeAmbar("#F5A524"), true); // renovación por defecto
+  strictEqual(colorCercaDeAmbar("#F59E0B"), true); // ámbar de la cola
+  strictEqual(colorCercaDeAmbar("#F97316"), true); // naranja
+  strictEqual(colorCercaDeAmbar("#EAB308"), true); // amarillo
+});
+
+test("el resto de fondos dejan el indicador de cola sin contorno", () => {
+  strictEqual(colorCercaDeAmbar("#3CC0F3"), false); // azul
+  strictEqual(colorCercaDeAmbar("#22C55E"), false); // verde
+  strictEqual(colorCercaDeAmbar("#E5484D"), false); // rojo
+  strictEqual(colorCercaDeAmbar("#7C6CF6"), false); // violeta
+  strictEqual(colorCercaDeAmbar("#84CC16"), false); // lima
+  strictEqual(colorCercaDeAmbar("#888888"), false); // gris
+  strictEqual(colorCercaDeAmbar(null), false);
+  strictEqual(colorCercaDeAmbar("oklch(0.6 0.21 25)"), true);
 });

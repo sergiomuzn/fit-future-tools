@@ -12,7 +12,7 @@ import { HOUR_START, HOUR_END, SLOT_MIN, SLOT_PX, TOTAL_PX, timeToMin, formatDat
 import { SessionDialog } from "./session-dialog";
 import { cn } from "@/lib/utils";
 import { useCenterConfig } from "@/lib/center-schedule";
-import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors";
+import { sessionFillColor, colorCercaDeRojo, colorCercaDeAmbar, estadoColorOf } from "@/lib/colors";
 import { useServicios } from "@/lib/servicios";
 import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
 import { useBehaviorConfig } from "@/lib/behavior-config";
@@ -312,7 +312,7 @@ export function WeekView({ date, trainers, onSelectDay }: Props) {
                         title={`${session.hora_inicio.slice(0, 5)} ${abrev ? `${abrev} · ` : ""}(${places.label}) ${name}${notePresentation.nota && nombres.length ? ` · ${notePresentation.nota}` : ""}`}
                       >
                         {cancelados > 0 && <span aria-label={`${cancelados} cancelaciones`} title={`Cancelados: ${cancelados}`} className={cn("absolute right-1 bottom-0.5 rounded-sm bg-state-cancelada px-1 font-semibold text-state-cancelada-fg shadow-sm", colorCercaDeRojo(fill ?? (blockColor === "cancelada" ? estadoColorOf(colores, "cancelada") : null)) && "ring-1 ring-background")}>{cancelados}</span>}
-                        {colaIndicador > 0 && <span aria-label={`${colaIndicador} en cola`} className={cn("absolute bottom-0.5 rounded-sm bg-state-cola px-1 font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-6" : "right-1")}>{colaIndicador}</span>}
+                        {colaIndicador > 0 && <span aria-label={`${colaIndicador} en cola`} className={cn("absolute bottom-0.5 rounded-sm bg-state-cola px-1 font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-6" : "right-1", colorCercaDeAmbar(fill) && "ring-1 ring-background")}>{colaIndicador}</span>}
                         <div className="font-semibold">{session.hora_inicio.slice(0, 5)}</div>
                         {height > 22 && (
                           <div className="flex items-center gap-1 min-w-0">

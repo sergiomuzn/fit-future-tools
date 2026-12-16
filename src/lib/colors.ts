@@ -128,4 +128,4 @@ export function useEstadoColorVars() {
 
 /* ── Legibilidad del indicador de cancelados sobre el color de la sesión ── */
 
-export { colorCercaDeRojo, parseColorRgb } from "./color-contrast";
+export { colorCercaDeRojo, colorCercaDeAmbar, parseColorRgb } from "./color-contrast";

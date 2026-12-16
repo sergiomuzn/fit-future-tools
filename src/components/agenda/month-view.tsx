@@ -10,7 +10,7 @@ import { supabase, type Session, type Trainer, type Client, colorEstadoFor, ESTA
 import { formatDateISO } from "./types";
 import { SessionDialog } from "./session-dialog";
 import { cn } from "@/lib/utils";
-import { sessionFillColor, colorCercaDeRojo, estadoColorOf } from "@/lib/colors";
+import { sessionFillColor, colorCercaDeRojo, colorCercaDeAmbar, estadoColorOf } from "@/lib/colors";
 import { useCenterConfig, getDayScheduleFor } from "@/lib/center-schedule";
 import { useServicios } from "@/lib/servicios";
 import { abreviaturaServicio, sessionMainLabel } from "@/lib/session-label";
@@ -249,7 +249,7 @@ export function MonthView({ date, trainers, onSelectDay }: Props) {
                         {notaComoNombre ? name : name.toUpperCase()} ({ocupados}/{plazas})
                         {notePresentation.nota && nombres.length > 0 && <span className="italic opacity-90"> · {notePresentation.nota}</span>}
                         {cancelados > 0 && <span aria-label={`${cancelados} cancelaciones`} title={`Cancelados: ${cancelados}`} className={cn("absolute right-1 bottom-0 rounded-sm bg-state-cancelada px-1 text-[9px] font-semibold text-state-cancelada-fg shadow-sm", colorCercaDeRojo(fill ?? (colorBloque === "cancelada" ? estadoColorOf(colores, "cancelada") : null)) && "ring-1 ring-background")}>{cancelados}</span>}
-                        {colaIndicador > 0 && <span aria-label={`${colaIndicador} en cola`} className={cn("absolute bottom-0 rounded-sm bg-state-cola px-1 text-[9px] font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-6" : "right-1")}>{colaIndicador}</span>}
+                        {colaIndicador > 0 && <span aria-label={`${colaIndicador} en cola`} className={cn("absolute bottom-0 rounded-sm bg-state-cola px-1 text-[9px] font-semibold text-state-cola-fg shadow-sm", cancelados > 0 ? "right-6" : "right-1", colorCercaDeAmbar(fill) && "ring-1 ring-background")}>{colaIndicador}</span>}
                       </button>
                       </SessionSummaryHover>
                     );
