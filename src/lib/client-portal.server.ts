@@ -1,6 +1,7 @@
 import { asignarReservasAHuecos } from "./slot-propagation-core";
 import { supabaseAdmin as rootAdmin } from "@/integrations/supabase/client.server";
 import { centroDb, getCentroIdForUser, getCentroIdOfRow } from "./centro-scope.server";
+import { clientCanCancelBooking } from "./portal-cancel-policy";
 import {
   parseAntelacion,
   parseAntelacionPorServicio,
@@ -769,7 +770,7 @@ export async function listMyPersonalSessions(userId: string): Promise<SesionPers
     supabaseAdmin
       .from("sessions")
       .select(
-        "id,fecha,hora_inicio,hora_fin,estado,titulo,trainer_id,por_confirmar,group_id,servicio_slug,booked_by_user_id",
+        "id,fecha,hora_inicio,hora_fin,estado,titulo,trainer_id,por_confirmar,group_id,servicio_slug,booked_by_user_id,client_id",
       )
       .eq("client_id", clientId)
       .is("group_id", null)
@@ -802,8 +803,8 @@ export async function listMyPersonalSessions(userId: string): Promise<SesionPers
         servicioSlug: slug,
         servicioNombre: slug ? (servicioBySlug.get(slug) ?? slug) : null,
         color: slug ? (colores[`srv:${slug}`] ?? defaultServicioColor(slug)) : null,
-        // Solo puede cancelar lo que reservó él mismo y sigue reservado.
-        puedeCancelar: s.booked_by_user_id === userId && s.estado === "reservada",
+        // Puede cancelar sus sesiones reservadas, las haya reservado él o el centro.
+        puedeCancelar: s.estado === "reservada" && clientCanCancelBooking(s, userId, clientId),
       };
     })
     .sort((a, b) => (a.fecha + a.horaInicio).localeCompare(b.fecha + b.horaInicio));
@@ -1160,17 +1161,22 @@ export async function cancelBookingForUser(userId: string, sessionId: string): P
   const supabaseAdmin = centroDb(centroId);
   const { data: row } = await supabaseAdmin
     .from("sessions")
-    .select("id,group_id,fecha,hora_inicio,titulo,servicio_slug,trainer_id,booked_by_user_id,por_confirmar,slot_instance_id")
+    .select("id,group_id,fecha,hora_inicio,titulo,servicio_slug,trainer_id,booked_by_user_id,por_confirmar,slot_instance_id,client_id,estado")
     .eq("id", sessionId)
     .maybeSingle();
-  if (!row || row.booked_by_user_id !== userId) throw new Error("Reserva no encontrada");
+  if (!row || !clientCanCancelBooking(row, userId, await getClientIdForUser(userId))) {
+    throw new Error("Reserva no encontrada");
+  }
+  // A session the centre assigned stays in the Agenda as cancelled, even when
+  // the centre marked it pending; only the client's own request is withdrawn.
+  const solicitudPropia = row.booked_by_user_id === userId;
 
   const estabaPendiente = row.por_confirmar === true;
   const cancelCfg = await getCancelacionConfig(centroId);
   const margen = cancelacionParaServicio(cancelCfg, row.servicio_slug);
   const sinCargo = estabaPendiente || cancelaSinContabilizar(row.fecha, row.hora_inicio, margen);
 
-  if (estabaPendiente) {
+  if (estabaPendiente && solicitudPropia) {
     // Una solicitud pendiente todavía no es una reserva confirmada. Se elimina
     // siempre, también en grupos, y nunca pasa por el estado "cancelada".
     const { error } = await supabaseAdmin.from("sessions").delete().eq("id", sessionId);
@@ -1179,6 +1185,12 @@ export async function cancelBookingForUser(userId: string, sessionId: string): P
     // Se elimina para que tampoco permanezca visible con botones obsoletos.
     await supabaseAdmin.from("notificaciones").delete().eq("session_id", sessionId);
   } else {
+    if (estabaPendiente) {
+      // Pending rows cannot be cancelled directly; clear the centre's mark first.
+      const { error: pendingError } = await supabaseAdmin
+        .from("sessions").update({ por_confirmar: false }).eq("id", sessionId);
+      if (pendingError) throw new Error(pendingError.message);
+    }
     // Retain the exact attendee row for history; cancelled rows never occupy a place.
     const { error } = await supabaseAdmin
       .from("sessions")

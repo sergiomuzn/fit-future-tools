@@ -744,12 +744,12 @@ function CalendarioClases({
     if (arr) arr.push(c);
     else porDia.set(c.fecha, [c]);
   }
-  // Días con reserva hecha por el cliente: un puntito por servicio distinto, del color del servicio.
+  // Días con reserva o cola del cliente: un puntito por servicio distinto, del color del servicio.
   const reservasPorDia = new Map<string, string[]>();
   for (const [fecha, lista] of porDia) {
     const colores: string[] = [];
     for (const c of lista) {
-      if ((c.reservada || c.asistida || c.porConfirmar) && c.color && !colores.includes(c.color)) {
+      if ((c.reservada || c.asistida || c.porConfirmar || !!c.colaEstado) && c.color && !colores.includes(c.color)) {
         colores.push(c.color);
       }
     }
@@ -914,7 +914,8 @@ function ClaseCardImpl({
   const completa = availableBookingPlaces(clase.capacidad, clase.ocupadas, clase.colaTotal) === 0;
   const fueraDePlazo = !clase.reservable;
   const comenzada = yaComenzo(clase.fecha, clase.horaInicio);
-  const puedeCola = colaActiva && !!onCola && !clase.reservada && !clase.asistida && !comenzada;
+  // Una cola en la que ya está el cliente se gestiona siempre, aunque el centro desactive la cola.
+  const puedeCola = (colaActiva || !!clase.colaEstado) && !!onCola && !clase.reservada && !clase.asistida && !comenzada;
   const enCola = clase.colaEstado === "en_cola";
   const ofrecida = clase.colaEstado === "ofrecida";
   return (
