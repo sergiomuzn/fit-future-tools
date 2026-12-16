@@ -1,8 +1,8 @@
 import { OnlineCancellationTime } from "./online-cancellation-time";
 import { saveReservedSessionNote } from "./save-reserved-session-note";
 import { QueueOfferStatus } from "./queue-offer-status";
-import { QueueAddClient, QueueRemoveMenu } from "./session-queue-editor";
-import { sessionQueueTarget } from "@/lib/session-queue-target";
+import { QueueDraftPicker, QueueRemoveMenu, saveQueueDraft } from "./session-queue-editor";
+import { queueSavedSessionId, type QueueDraftClient } from "@/lib/session-queue-draft";
 import { manualQueueKeyFor } from "@/lib/manual-queue-key";
 import { offerManualQueuePlaces } from "./offer-manual-queue";
 import { removeOnlineReservationNow } from "./cancel-online-reservation";
@@ -84,6 +84,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
   const [grupo, setGrupo] = useState(false);
   const [servicioSlug, setServicioSlug] = useState<string>("");
   const [groupClientIds, setGroupClientIds] = useState<(string | null)[]>([]);
+  const [queueDraft, setQueueDraft] = useState<QueueDraftClient[]>([]);
   const [groupClientNames, setGroupClientNames] = useState<string[]>([]);
   const [initializedSessionId, setInitializedSessionId] = useState<string | null>(null);
   const initializedMembersRef = useRef<string | null>(null);
@@ -242,6 +243,7 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
     setCancelledIds([]);
     setCancelledOverrides([]);
     setDraftCancelled([]);
+    setQueueDraft([]);
     setRemovalReasons({});
     setClientId(session?.estado === "cancelada" ? null : session?.client_id ?? null);
     setTrainerId(session?.trainer_id ?? null);
@@ -646,8 +648,11 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
           trainer_id: isRepeat ? null : base.trainer_id,
         }));
       });
-      const { error } = await supabase.from("sessions").insert(inserts);
-      if (error) toast.error(error.message); else toast.success(`Sesión creada${repeatWeeks > 0 ? ` (+${repeatWeeks} repeticiones)` : ""}`);
+      const { data: createdRows, error } = await supabase.from("sessions").insert(inserts).select("id,fecha");
+      if (error) { toast.error(error.message); return; }
+      const queueSessionId = queueSavedSessionId(createdRows ?? [], session.fecha!);
+      if (queueSessionId) await saveQueueDraft(queueDraft.map((row) => row.id), { sessionId: queueSessionId });
+      toast.success(`Sesión creada${repeatWeeks > 0 ? ` (+${repeatWeeks} repeticiones)` : ""}`);
       // Aviso al buzón de los clientes con acceso al portal.
       if (!error) {
         const avisos = inserts
@@ -1028,6 +1033,10 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
         catch (error) { toast.error(error instanceof Error ? error.message : "No se pudo guardar la nota de Reservados"); return; }
       }
     }
+    if (!isNew && session.id) await saveQueueDraft(queueDraft.map((row) => row.id), { sessionId: session.id });
+    void qc.invalidateQueries({ queryKey: ["session-editor-queue"] });
+    void qc.invalidateQueries({ queryKey: ["reserva-cola-dia"] });
+    void qc.invalidateQueries({ queryKey: ["reserva-cola-range"] });
     // Las sesiones de prueba no generan bono; el tipo "Prueba" se deriva de la sesión.
     refreshAgenda(qc);
     qc.invalidateQueries({ queryKey: ["client_bonos"] });
@@ -1220,15 +1229,15 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
           </div>
 
 
-          {!isNew && <div className="space-y-2">
-            <Label>En cola ({queueClients.length})</Label>
+          {<div className="space-y-2">
+            <Label>En cola ({queueClients.length + queueDraft.length})</Label>
             {queueClients.map((row) => <div key={row.id} className="relative rounded-md border bg-muted/35 px-3">
               <div className="flex min-h-10 items-center justify-between gap-2 py-1.5">
                 <span className="min-w-0 break-words text-sm font-medium">{row.clients?.nombre ?? "Cliente"}</span>
                 <div className="ml-auto flex shrink-0 items-center gap-1"><QueueOfferStatus estado={row.estado} expiraAt={row.expira_at} /><QueueRemoveMenu colaId={row.id} nombre={row.clients?.nombre ?? "Cliente"} /></div>
               </div>
             </div>)}
-            <QueueAddClient target={sessionQueueTarget(queueKey, session?.id, isNew)} servicioSlug={servicioSlug} />
+            <QueueDraftPicker rows={queueDraft} onChange={setQueueDraft} servicioSlug={servicioSlug} />
           </div>}
           {(cancelledRows.length > 0 || draftCancelled.length > 0) && <div className="space-y-2">
             <Label>Cancelados ({cancelledRows.length + draftCancelled.length})</Label>

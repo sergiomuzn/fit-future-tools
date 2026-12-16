@@ -7,47 +7,42 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ClientPicker } from "@/components/clients/client-picker";
 import { centroApuntarCola, centroQuitarCola } from "@/lib/cola-espera.functions";
+import { addQueueDraftClient, type QueueDraftClient } from "@/lib/session-queue-draft";
 
 /** Saved session the centre queues clients on: its queue key, or its row for manual sessions. */
 export type QueueTarget = { clave?: string | null; sessionId?: string | null };
+
+/** Selection is local; creating the session and joining its queue happen on Save. */
+export function QueueDraftPicker({ rows, onChange, servicioSlug }: { rows: QueueDraftClient[]; onChange: (rows: QueueDraftClient[]) => void; servicioSlug?: string }) {
+  const [resetKey, setResetKey] = useState(0);
+  return <div className="space-y-2">
+    {rows.map((row) => <div key={row.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5">
+      <span className="min-w-0 text-sm">{row.nombre}<span className="ml-2 text-xs text-muted-foreground">Sin guardar</span></span>
+      <Button type="button" variant="ghost" size="icon" aria-label={`Quitar a ${row.nombre} de la cola pendiente`} onClick={() => onChange(rows.filter((item) => item.id !== row.id))}><UserMinus className="h-4 w-4" /></Button>
+    </div>)}
+    <span className="text-[10px] font-bold uppercase text-muted-foreground">Añadir cliente a la cola</span>
+    <p className="text-xs text-muted-foreground">Puedes añadir clientes ahora. Se incorporarán a la cola al pulsar Guardar.</p>
+    <ClientPicker key={resetKey} value={null} hideClearButton {...(servicioSlug ? { servicioSlug } : {})} onChange={(id, client) => {
+      if (!id || !client) return;
+      onChange(addQueueDraftClient(rows, { id, nombre: client.nombre }));
+      setResetKey((key) => key + 1);
+    }} />
+  </div>;
+}
+
+/** Saving the session may succeed even if an individual queue entry is rejected. */
+export async function saveQueueDraft(clientIds: readonly string[], target: QueueTarget) {
+  for (const clientId of clientIds) {
+    try { await centroApuntarCola({ data: { clave: target.clave ?? null, sessionId: target.sessionId ?? null, clientId } }); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "No se pudo añadir un cliente a la cola"); }
+  }
+}
 
 const QUEUE_QUERY_KEYS = ["hueco-panel", "session-editor-queue", "reserva-cola-dia", "reserva-cola-range", "agenda-booking-details", "sessions", "sessions-range", "notificaciones"];
 
 function useRefreshQueue() {
   const qc = useQueryClient();
   return () => { for (const key of QUEUE_QUERY_KEYS) void qc.invalidateQueries({ queryKey: [key] }); };
-}
-
-/** Immediate, like the client joining from the app: queue entries are never part of the Save draft. */
-export function QueueAddClient({ target, servicioSlug }: { target: QueueTarget | null; servicioSlug?: string }) {
-  const add = useServerFn(centroApuntarCola);
-  const refresh = useRefreshQueue();
-  const [resetKey, setResetKey] = useState(0);
-  const [busy, setBusy] = useState(false);
-  if (!target || (!target.clave && !target.sessionId)) {
-    return <p className="text-xs text-muted-foreground">Guarda la sesión para poder añadir clientes a la cola.</p>;
-  }
-  async function onPick(clientId: string | null) {
-    if (!clientId || busy) return;
-    setBusy(true);
-    try {
-      const result = await add({ data: { clave: target?.clave ?? null, sessionId: target?.sessionId ?? null, clientId } });
-      toast.success(`Cliente añadido a la cola, posición ${result.posicion}º`);
-      refresh();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo añadir a la cola");
-    } finally {
-      setBusy(false);
-      setResetKey((k) => k + 1);
-    }
-  }
-  return (
-    <div className="space-y-1" aria-busy={busy}>
-      <span className="text-[10px] font-bold uppercase text-muted-foreground">Añadir cliente a la cola</span>
-      <p className="text-xs text-muted-foreground">Se añade al momento, sin pulsar Guardar.</p>
-      <ClientPicker key={resetKey} value={null} hideClearButton {...(servicioSlug ? { servicioSlug } : {})} onChange={(clientId) => void onPick(clientId)} />
-    </div>
-  );
 }
 
 export function QueueRemoveMenu({ colaId, nombre }: { colaId: string; nombre: string }) {

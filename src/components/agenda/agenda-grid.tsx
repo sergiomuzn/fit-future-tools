@@ -10,6 +10,8 @@ import { supabase, type Session, type Trainer, type Client, type ClientBono, EST
 import { HOUR_START, HOUR_END, SLOT_MIN, SLOT_PX, TOTAL_PX, pxToMin, pxToMinRaw, snapMin, minToTime, timeToMin, formatDateISO } from "./types";
 import { HuecoPanel, type HuecoPanelDraft } from "./hueco-panel";
 import { saveSessionClients } from "./save-session-clients";
+import { saveQueueDraft } from "./session-queue-editor";
+import { queueSavedSessionId } from "@/lib/session-queue-draft";
 import { newCancellationIncidence } from "@/lib/reserved-session-note";
 import { draftSessionMembers } from "@/lib/session-draft-clients";
 import { missingSessionRepetitions } from "@/lib/session-repetitions";
@@ -922,6 +924,10 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
       const { data: created, error } = await supabase.from("sessions").insert(inserts as any).select("*");
       if (error) return toast.error(error.message), false;
       commitAgendaRows(qc, (created ?? []) as Session[]);
+      const queueSessionId = queueSavedSessionId(created ?? [], ps.fecha);
+      if (queueSessionId) await saveQueueDraft(draft.queueClientIds ?? [], { sessionId: queueSessionId });
+      void qc.invalidateQueries({ queryKey: ["reserva-cola-dia"] });
+      void qc.invalidateQueries({ queryKey: ["reserva-cola-range"] });
       const assigned = inserts.filter((row) => !!row.client_id && row.estado !== "cancelada").map((row) => ({ clientId: row.client_id as string, fecha: row.fecha, hora: row.hora_inicio }));
       if (assigned.length) void import("@/lib/notificaciones.functions").then(({ notificarSesionesAsignadas }) => notificarSesionesAsignadas({ data: { sesiones: assigned.slice(0, 100) } })).catch(() => {});
       refreshAgenda(qc);
@@ -1140,6 +1146,9 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
       void qc.invalidateQueries({ queryKey: ["client_bonos"] });
       void qc.invalidateQueries({ queryKey: ["client-sessions"] });
       void qc.invalidateQueries({ queryKey: ["sessions-past"] });
+      await saveQueueDraft(draft.queueClientIds ?? [], { sessionId: allRows.find((row) => row.estado !== "cancelada")?.id ?? ps.id });
+      void qc.invalidateQueries({ queryKey: ["reserva-cola-dia"] });
+      void qc.invalidateQueries({ queryKey: ["reserva-cola-range"] });
       toast.success(added ? `Sesión actualizada (+${added} repeticiones)` : "Sesión actualizada (sin repeticiones nuevas)");
       return true;
     }
@@ -1147,6 +1156,9 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
     void qc.invalidateQueries({ queryKey: ["client_bonos"] });
     void qc.invalidateQueries({ queryKey: ["client-sessions"] });
     void qc.invalidateQueries({ queryKey: ["sessions-past"] });
+    await saveQueueDraft(draft.queueClientIds ?? [], { sessionId: allRows.find((row) => row.estado !== "cancelada")?.id ?? ps.id });
+    void qc.invalidateQueries({ queryKey: ["reserva-cola-dia"] });
+    void qc.invalidateQueries({ queryKey: ["reserva-cola-range"] });
     toast.success(draft.repeatWeeks ? `Sesión actualizada (+${draft.repeatWeeks} repeticiones)` : "Sesión actualizada");
     return true;
   }

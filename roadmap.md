@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Seleccionar clientes de cola antes del primer guardado; Guardar crea/actualiza la sesión e incorpora la cola únicamente en la fecha actual. Selección, retirada, cierre sin guardar y Semana comprobados; creación real con reserva y cola verificada y datos temporales eliminados. 360 pruebas pasan.
+
 - [x] Cola manual desde los dos menús de sesión, identidad exacta y sesiones no propagadas privadas: añadir, quitar, indicador, liberar plaza y confirmar desde portal personal comprobados con clientes temporales eliminados. 43 pruebas de identidad, capacidad y visibilidad pasan; correos reales no comprobados.
 
 - [x] Unificar la excepción Gympass de grupos reducidos en Bonos y avisos de sesión: 22 pruebas correctas y bono de Ana Hormaechea verificado como Activo, sin Agotado, con restantes ocultos; sin cambiar saldos. La excepción existente de Agenda se conserva por servicio.
