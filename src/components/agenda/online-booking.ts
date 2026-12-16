@@ -13,16 +13,16 @@ export function isSelfBooking(session: Booking): boolean {
 }
 
 /** Online reservations may be confirmed, but never marked pending again. */
-export function canMarkSessionPending(estado: string, hasOnlineBooking: boolean): boolean {
-  return estado === "reservada" && !hasOnlineBooking;
+export function canMarkSessionPending(estado: string, hasOnlineBooking: boolean, outsideOpening = false): boolean {
+  return (estado === "reservada" || (outsideOpening && estado === "realizada")) && !hasOnlineBooking;
 }
 
 /**
  * The pending checkbox is editable for centre bookings, and for online bookings
  * still awaiting confirmation (so the centre can confirm them, or undo before Save).
  */
-export function canEditSessionPending(estado: string, hasOnlineBooking: boolean, initiallyPending: boolean): boolean {
-  return canMarkSessionPending(estado, hasOnlineBooking) || (estado === "reservada" && initiallyPending);
+export function canEditSessionPending(estado: string, hasOnlineBooking: boolean, initiallyPending: boolean, outsideOpening = false): boolean {
+  return canMarkSessionPending(estado, hasOnlineBooking, outsideOpening) || (estado === "reservada" && initiallyPending);
 }
 
 export function hasOnlineBookingDistinction(enabled: boolean, bookings: Booking[]): boolean {

@@ -191,7 +191,7 @@ export function HuecoPanel({
     return [...vigentes, ...pendientes.filter((p) => !source.some((r) => r.id === p.id))];
   }, [editorSnapshot.rows, pendientes]);
   const reservasVisibles = reservasAll.filter((r) => !removedIds.includes(r.id) && !immediatelyRemovedIds.includes(r.id));
-  const puedeMarcarPorConfirmar = canEditSessionPending(estado, reservasVisibles.some((r) => r.online === true), porConfirmarInicial);
+  const puedeMarcarPorConfirmar = canEditSessionPending(estado, reservasVisibles.some((r) => r.online === true), porConfirmarInicial, isOutsideOpening(inst?.fecha ?? "", horaInicio, horaFin, horario, specialsMap));
   async function quitarCliente(reserva: PanelReserva) {
     // The explicit online withdrawal is immediate only for a propagated slot.
     if (reserva.online) {

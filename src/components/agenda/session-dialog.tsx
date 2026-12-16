@@ -1255,12 +1255,12 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
           </div>}
           <div className="grid grid-cols-2 gap-3">
             <div className="flex items-center gap-2">
-              {canEditSessionPending(estado, reservasPortalIds.length > 0, !!(session as any)?.por_confirmar) ? (
+              {canEditSessionPending(estado, reservasPortalIds.length > 0, !!(session as any)?.por_confirmar, isOutsideOpening(session.fecha ?? "", horaInicio, horaFin, horario, specialsMap)) ? (
                 <TooltipProvider delayDuration={150}>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span className="flex items-center gap-2">
-                        <Checkbox id="porconfirmar" checked={estado === "reservada" && porConfirmar} onCheckedChange={(v) => { if (canEditSessionPending(estado, reservasPortalIds.length > 0, !!(session as any)?.por_confirmar)) setPorConfirmar(!!v); }} />
+                        <Checkbox id="porconfirmar" checked={estado === "reservada" && porConfirmar} onCheckedChange={(v) => { if (canEditSessionPending(estado, reservasPortalIds.length > 0, !!(session as any)?.por_confirmar, isOutsideOpening(session.fecha ?? "", horaInicio, horaFin, horario, specialsMap))) setPorConfirmar(!!v); }} />
                         <Label htmlFor="porconfirmar" className="cursor-pointer">Por confirmar</Label>
                       </span>
                     </TooltipTrigger>
