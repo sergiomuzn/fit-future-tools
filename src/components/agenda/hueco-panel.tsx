@@ -585,10 +585,17 @@ export function HuecoPanel({
                   </div>
                   <div className="flex items-center gap-2">
                     {puedeMarcarPorConfirmar ? (
-                      <>
-                        <Checkbox id="panel-confirmar" checked={estado === "reservada" && porConfirmar} onCheckedChange={(value) => { if (puedeMarcarPorConfirmar) setPorConfirmar(!!value); }} />
-                        <Label htmlFor="panel-confirmar" className="cursor-pointer text-sm">Por confirmar</Label>
-                      </>
+                      <TooltipProvider delayDuration={150}>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="flex items-center gap-2">
+                              <Checkbox id="panel-confirmar" checked={estado === "reservada" && porConfirmar} onCheckedChange={(value) => { if (puedeMarcarPorConfirmar) setPorConfirmar(!!value); }} />
+                              <Label htmlFor="panel-confirmar" className="cursor-pointer text-sm">Por confirmar</Label>
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent side="top">Mientras esta casilla esté activada, la sesión no se contabiliza.</TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
                     ) : (
                       <TooltipProvider delayDuration={150}>
                         <Tooltip>

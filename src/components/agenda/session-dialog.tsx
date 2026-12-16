@@ -1256,10 +1256,17 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
           <div className="grid grid-cols-2 gap-3">
             <div className="flex items-center gap-2">
               {canEditSessionPending(estado, reservasPortalIds.length > 0, !!(session as any)?.por_confirmar) ? (
-                <>
-                  <Checkbox id="porconfirmar" checked={estado === "reservada" && porConfirmar} onCheckedChange={(v) => { if (canEditSessionPending(estado, reservasPortalIds.length > 0, !!(session as any)?.por_confirmar)) setPorConfirmar(!!v); }} />
-                  <Label htmlFor="porconfirmar" className="cursor-pointer">Por confirmar</Label>
-                </>
+                <TooltipProvider delayDuration={150}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="flex items-center gap-2">
+                        <Checkbox id="porconfirmar" checked={estado === "reservada" && porConfirmar} onCheckedChange={(v) => { if (canEditSessionPending(estado, reservasPortalIds.length > 0, !!(session as any)?.por_confirmar)) setPorConfirmar(!!v); }} />
+                        <Label htmlFor="porconfirmar" className="cursor-pointer">Por confirmar</Label>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">Mientras esta casilla esté activada, la sesión no se contabiliza.</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               ) : (
                 <TooltipProvider delayDuration={150}>
                   <Tooltip>
