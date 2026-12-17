@@ -45,6 +45,16 @@ describe("manual rebooking link", () => {
     const later = { ...cancelled, id: "later", reemplaza_session_id: "cancelled" };
     deepStrictEqual(visibleAgendaSessions([cancelled, later]).map((s) => s.id), ["later"]);
   });
+  test("a cancellation sharing its link with an active booking never becomes a second card", () => {
+    const sibling = { ...cancelled, id: "sibling", reemplaza_session_id: "cancelled" };
+    const booking = { ...active, reemplaza_session_id: "cancelled" };
+    deepStrictEqual(visibleAgendaSessions([cancelled, sibling, booking]).map((s) => s.id), ["active"]);
+  });
+  test("cancellations sharing one link show a single card", () => {
+    const one = { ...cancelled, id: "one", reemplaza_session_id: "cancelled" };
+    const two = { ...cancelled, id: "two", reemplaza_session_id: "cancelled" };
+    deepStrictEqual(visibleAgendaSessions([cancelled, one, two]).map((s) => s.id), ["one"]);
+  });
   test("an unlinked same-time booking does not hide it", () => {
     strictEqual(visibleAgendaSessions([cancelled, { ...active, reemplaza_session_id: "other" }]).length, 2);
   });

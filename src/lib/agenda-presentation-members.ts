@@ -27,6 +27,17 @@ export function agendaPresentationMembers<T extends AgendaRow>(session: T, rows:
     seen.add(replaced.id);
     result.push(replaced);
   }
+  // Safety net: any other cancellation explicitly linked to a cancellation of this card
+  // belongs to the same session, so it can never split off as a duplicate card.
+  for (let i = 0; i < result.length; i++) {
+    const member = result[i];
+    if (!member || member.estado !== "cancelada") continue;
+    for (const row of rows) {
+      if (row.estado !== "cancelada" || row.reemplaza_session_id !== member.id || seen.has(row.id)) continue;
+      seen.add(row.id);
+      result.push(row);
+    }
+  }
   return result;
 }
 

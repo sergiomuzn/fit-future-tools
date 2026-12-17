@@ -60,3 +60,11 @@ test("opening Marta's cancellation finds Sergio or the reserved-note carrier wit
   deepStrictEqual(sessionEditorMembers(marta, [marta, sergio, other]).map((row) => row.id), ["marta", "sergio"]);
   deepStrictEqual(sessionEditorMembers(sergio, [marta, sergio, other]).map((row) => row.id), ["sergio", "marta"]);
 });
+
+test("a cancellation linked to the same replaced cancellation stays in the booking's card", () => {
+  const first = { id: "first", estado: "cancelada" };
+  const sibling = { id: "sibling", estado: "cancelada", reemplaza_session_id: "first" };
+  const booking = { id: "booking", estado: "reservada", reemplaza_session_id: "first" };
+  const other = { id: "other", estado: "cancelada" };
+  deepStrictEqual(agendaPresentationMembers(booking, [first, sibling, booking, other]).map((row) => row.id), ["booking", "first", "sibling"]);
+});
