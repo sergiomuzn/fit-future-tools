@@ -107,6 +107,13 @@ export function portalVisibleClasses<T extends { reservada: boolean; colaEstado?
   return clases.filter((clase) => accesoIncluyeGrupos(acceso) || clase.reservada || !!clase.colaEstado);
 }
 
+/** Calendar entries for assigned sessions: cancelled ones vanish, booked classes are not repeated. */
+export function calendarPersonalSessions<T extends { id: string; estado: string }>(
+  personales: readonly T[], idsEnClases: ReadonlySet<string>,
+): T[] {
+  return personales.filter((s) => s.estado !== "cancelada" && !idsEnClases.has(s.id));
+}
+
 export function accesoIncluyePersonal(acceso?: string | null): boolean {
   if (!acceso) return false;
   return acceso === "ambos" || acceso.split(",").map((s) => s.trim()).includes("personal");

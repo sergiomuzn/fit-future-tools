@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { deepStrictEqual } from "node:assert";
-import { portalVisibleClasses } from "./client-portal-types";
+import { calendarPersonalSessions, portalVisibleClasses } from "./client-portal-types";
 
 const clases = [
   { id: "public", reservada: false, colaEstado: null },
@@ -20,4 +20,12 @@ test("leaving a private queue removes its session from the list without publishi
 
 test("existing access to group classes is preserved", () => {
   deepStrictEqual(portalVisibleClasses(clases, "grupos"), clases);
+});
+test("a cancelled assigned session disappears from the client calendar", () => {
+  const sesiones = [
+    { id: "active", estado: "reservada" },
+    { id: "cancelled", estado: "cancelada" },
+    { id: "listed", estado: "reservada" },
+  ];
+  deepStrictEqual(calendarPersonalSessions(sesiones, new Set(["listed"])).map((s) => s.id), ["active"]);
 });

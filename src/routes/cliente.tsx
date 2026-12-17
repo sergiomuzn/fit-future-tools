@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import {
   accesoIncluyeGrupos,
   portalVisibleClasses,
+  calendarPersonalSessions,
 
   type ClaseGrupal,
   type ResumenCliente,
@@ -737,7 +738,8 @@ function CalendarioClases({
   );
   // Una sesión reservada ya aparece en `clases`: no se repite como sesión personal.
   const idsEnClases = new Set(clases.map((c) => c.miSesionId).filter(Boolean) as string[]);
-  const personalesUnicas = personales.filter((s) => !idsEnClases.has(s.id));
+  // Una sesión cancelada no es reservable ni está fuera de plazo: deja de mostrarse en el calendario.
+  const personalesUnicas = calendarPersonalSessions(personales, idsEnClases);
   const porDia = new Map<string, ClaseGrupal[]>();
   for (const c of [...clases, ...personalesUnicas.map(personalToClase)]) {
     const arr = porDia.get(c.fecha);
