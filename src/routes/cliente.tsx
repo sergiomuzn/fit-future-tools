@@ -129,9 +129,8 @@ function ClientePortal() {
     enabled: !!profile && verPersonal,
     refetchOnWindowFocus: true,
   });
-  const personales = behavior.clienteVeCanceladas
-    ? personalesAll
-    : personalesAll.filter((s) => s.estado !== "cancelada");
+  // Una sesión cancelada desaparece del portal; el ajuste del centro solo afecta al recuento del bono.
+  const personales = personalesAll.filter((s) => s.estado !== "cancelada");
 
   const [pendingAction, setPendingAction] = useState<{
     key: string;
