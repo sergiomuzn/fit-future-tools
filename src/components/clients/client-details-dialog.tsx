@@ -485,6 +485,7 @@ function ClientCalendar({ clientId }: { clientId: string }) {
     invoices.length > 0;
 
   type Cell = { date: Date; iso: string; isOutside: boolean };
+  const todayIso = toIso(today);
   const cells: Cell[] = [];
   for (let i = 0; i < totalCells; i++) {
     const d = new Date(gridStart);
@@ -513,6 +514,8 @@ function ClientCalendar({ clientId }: { clientId: string }) {
           const daySessions = sessionsByDate.get(iso) ?? [];
           const dayInvoices = invoicesByDate.get(iso) ?? [];
           const isToday = today.getFullYear() === date.getFullYear() && today.getMonth() === date.getMonth() && today.getDate() === day;
+          // Los días posteriores a hoy se ven difuminados para distinguirlos del presente y del pasado.
+          const isFuture = iso > todayIso;
           return (
             <div
               key={i}
@@ -520,7 +523,7 @@ function ClientCalendar({ clientId }: { clientId: string }) {
                 "h-10 rounded border p-0.5 text-[10px] flex flex-col gap-0.5 overflow-hidden",
                 isToday ? "border-primary bg-primary/5" : "border-border",
                 isOutside && "bg-muted/20",
-                isOutside && "opacity-60",
+                isOutside ? "opacity-60" : isFuture && "opacity-45",
               )}
             >
               <div className="flex items-center justify-between gap-0.5">
