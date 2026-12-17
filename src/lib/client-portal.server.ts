@@ -434,7 +434,9 @@ async function bookManualSessionForUser(
         .update({ recurrencia_id: recurrenciaId, ocupacion }).in("id", active.map((row) => row.id));
       if (error) throw new Error(error.message);
     }
-    const cancelled = block.members.find((row) => row.estado === "cancelada");
+    // Link to the latest cancellation of the chain so earlier ones stay in the same session.
+    const { sessionReplacementId } = await import("./session-replacement");
+    const replacedId = sessionReplacementId({}, block.members);
     const { error } = await db.from("sessions").insert({
       ...booking,
       trainer_id: base.trainer_id,
@@ -447,7 +449,7 @@ async function bookManualSessionForUser(
       recurrencia_id: recurrenciaId,
       plazas: block.members.map((row) => row.plazas).find((n) => n != null) ?? null,
       // Only an explicit link ties the new booking to the cancellation it replaces.
-      reemplaza_session_id: active.length ? null : (cancelled?.id ?? null),
+      reemplaza_session_id: active.length ? null : replacedId,
     } as never);
     if (error) throw new Error(error.message);
   }
