@@ -41,6 +41,10 @@ describe("manual rebooking link", () => {
   test("a linked replacement hides its cancelled manual session", () => {
     deepStrictEqual(visibleAgendaSessions([cancelled, { ...active, reemplaza_session_id: "cancelled" }]).map((s) => s.id), ["active"]);
   });
+  test("two linked cancellations of one session show a single card", () => {
+    const later = { ...cancelled, id: "later", reemplaza_session_id: "cancelled" };
+    deepStrictEqual(visibleAgendaSessions([cancelled, later]).map((s) => s.id), ["later"]);
+  });
   test("an unlinked same-time booking does not hide it", () => {
     strictEqual(visibleAgendaSessions([cancelled, { ...active, reemplaza_session_id: "other" }]).length, 2);
   });

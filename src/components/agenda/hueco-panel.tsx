@@ -1,4 +1,5 @@
 import { OnlineCancellationTime } from "./online-cancellation-time";
+import { OnlineNoChargeHint } from "./online-no-charge-hint";
 import { SessionClientStripe } from "@/components/clients/session-client-stripe";
 import { QueueOfferStatus } from "./queue-offer-status";
 import { QueueDraftPicker, QueueRemoveMenu } from "./session-queue-editor";
@@ -526,11 +527,11 @@ export function HuecoPanel({
                       </DropdownMenuContent>
                     </DropdownMenu>}
                     {tab === "cancelados" && (
-                      <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+                      <OnlineNoChargeHint locked={!!item.sinCargoOnline}>
+                      <label className={cn("flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground", item.sinCargoOnline ? "cursor-not-allowed" : "cursor-pointer")}>
                         <Checkbox
                           checked={!!item.noContabilizar}
                           disabled={item.sinCargoOnline}
-                          title={item.sinCargoOnline ? "Cancelación online dentro de plazo: no se puede contabilizar" : undefined}
                           onCheckedChange={(value) => {
                             if (draftCancelled.some((c) => c.id === item.id)) setDraftCancelled((old) => old.map((c) => c.id === item.id ? { ...c, noContabilizar: !!value } : c));
                             else setNoContLocal((old) => ({ ...old, [item.id]: !!value }));
@@ -538,6 +539,7 @@ export function HuecoPanel({
                         />
                         No contabilizar
                       </label>
+                      </OnlineNoChargeHint>
                     )}
                     </div>
                     {tab === "cancelados" && <OnlineCancellationTime value={item.cancelledAt} />}
