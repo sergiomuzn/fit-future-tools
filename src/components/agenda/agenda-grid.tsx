@@ -1731,6 +1731,8 @@ export function AgendaGrid({ date, trainers, paintTrainerId }: Props) {
             canceladasIds={ps && !(ps as any).slot_instance_id ? (() => {
               const ids = new Set(block.filter((x) => x.estado === "cancelada").map((x) => x.id));
               for (const x of block) if ((x as any).reemplaza_session_id) ids.add((x as any).reemplaza_session_id);
+              // Follow the whole chain: every earlier cancellation stays in Cancelados.
+              for (const x of block) for (const m of agendaPresentationMembers(x, sessions)) if (m.estado === "cancelada") ids.add(m.id);
               return [...ids];
             })() : undefined}
             onClose={() => setPanelSession(null)}

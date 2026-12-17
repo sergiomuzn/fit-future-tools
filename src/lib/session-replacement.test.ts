@@ -15,3 +15,9 @@ test("reusing a note preserves its exact cancellation rather than another cancel
 test("propagated reservations keep slot identity without a manual replacement", () => {
   strictEqual(sessionReplacementId({ slot_instance_id: "hueco", reemplaza_session_id: "marta" }, []), null);
 });
+test("adding a client to a session with two chained cancellations links to the latest one", () => {
+  const first = { id: "preview", estado: "cancelada" };
+  const latest = { id: "sergio", estado: "cancelada", reemplaza_session_id: "preview" };
+  strictEqual(sessionReplacementId(latest, [first, latest]), "sergio");
+  strictEqual(sessionReplacementId({}, [first, latest]), "sergio");
+});
