@@ -23,6 +23,7 @@ import { formatDateShort } from "@/lib/utils";
 import { useColores } from "@/lib/colors";
 import { HuecoPanel, type HuecoPanelDraft } from "./hueco-panel";
 import { saveSessionClients } from "./save-session-clients";
+import { saveQueueDraft } from "./session-queue-editor";
 import { missingSlotRepetitions } from "@/lib/session-repetitions";
 import type { Session } from "@/lib/db";
 import { isSelfBooking } from "./online-booking";
@@ -288,6 +289,11 @@ export function InstanciasView({ servicioSlug, view = "semana", date, paintServi
     for (const [sessionId, value] of Object.entries(draft.noContabilizar ?? {})) {
       await supabase.from("sessions").update({ no_contabilizar: value } as any).eq("id", sessionId);
     }
+    const saveQueue = async () => {
+      await saveQueueDraft(draft.queueClientIds ?? [], { clave: `hueco|${inst.id}` });
+      void qc.invalidateQueries({ queryKey: ["reserva-cola-dia"] });
+      void qc.invalidateQueries({ queryKey: ["reserva-cola-range"] });
+    };
     if (draft.repeatWeeks > 0) {
       const candidates = Array.from({ length: draft.repeatWeeks }, (_, index) => {
         const fecha = new Date(`${inst.fecha}T00:00:00`);
@@ -313,10 +319,12 @@ export function InstanciasView({ servicioSlug, view = "semana", date, paintServi
         const { error: repeatError } = await supabase.from("service_slot_instances").insert(inserts);
         if (repeatError) return toast.error(repeatError.message), false;
       }
+      await saveQueue();
       invalidate();
       toast.success(inserts.length ? `Sesión actualizada (+${inserts.length} repeticiones)` : "Sesión actualizada (sin repeticiones nuevas)");
       return true;
     }
+    await saveQueue();
     invalidate();
     toast.success(draft.repeatWeeks ? `Sesión actualizada (+${draft.repeatWeeks} repeticiones)` : "Sesión actualizada");
     return true;
