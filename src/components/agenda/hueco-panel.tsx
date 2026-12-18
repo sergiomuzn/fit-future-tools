@@ -1,4 +1,5 @@
 import { OnlineCancellationTime } from "./online-cancellation-time";
+import { noteOnlySessionPending } from "@/lib/note-only-session";
 import { OnlineNoChargeHint } from "./online-no-charge-hint";
 import { SessionClientStripe } from "@/components/clients/session-client-stripe";
 import { QueueOfferStatus } from "./queue-offer-status";
@@ -159,8 +160,7 @@ export function HuecoPanel({
   // Sesión de Prueba por cliente: id de fila guardada / id de cliente nuevo → activado.
   const [pruebaRows, setPruebaRows] = useState<Record<string, boolean>>({});
   const [pruebaNuevos, setPruebaNuevos] = useState<Record<string, boolean>>({});
-  const [porConfirmar, setPorConfirmar] = useState(false);
-  const estado = automaticSessionState(inst?.fecha ?? "", `${horaFin || finInst}:00`, behavior.graciaAutoRealizadaMin, porConfirmar);
+  const [manualPorConfirmar, setPorConfirmar] = useState(false);
   const { confirm, dialog: cancelDialog } = useConfirm();
   const [repeatWeeks, setRepeatWeeks] = useState(0);
   const [notas, setNotas] = useState("");
@@ -169,6 +169,8 @@ export function HuecoPanel({
   const [plazasTexto, setPlazasTexto] = useState("");
   const [pickerValues, setPickerValues] = useState<(string | null)[]>([]);
   const [pickerTexts, setPickerTexts] = useState<string[]>([]);
+  const porConfirmar = manualPorConfirmar || noteOnlySessionPending(notas, pickerValues, draftClientNames(pickerValues, pickerTexts));
+  const estado = automaticSessionState(inst?.fecha ?? "", `${horaFin || finInst}:00`, behavior.graciaAutoRealizadaMin, porConfirmar);
   const [draftCancelled, setDraftCancelled] = useState<DraftCancellation[]>([]);
   const [noContLocal, setNoContLocal] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);

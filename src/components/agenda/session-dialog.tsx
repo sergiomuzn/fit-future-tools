@@ -1,4 +1,5 @@
 import { OnlineCancellationTime } from "./online-cancellation-time";
+import { noteOnlySessionPending } from "@/lib/note-only-session";
 import { OnlineNoChargeHint } from "./online-no-charge-hint";
 import { saveReservedSessionNote } from "./save-reserved-session-note";
 import { QueueOfferStatus } from "./queue-offer-status";
@@ -95,7 +96,12 @@ export function SessionDialog({ open, onClose, session, trainers }: Props) {
   const [nombreLibre, setNombreLibre] = useState("");
   const [pickerResetKey, setPickerResetKey] = useState(0);
   const [noContabilizar, setNoContabilizar] = useState(false);
-  const [porConfirmar, setPorConfirmar] = useState(false);
+  const [manualPorConfirmar, setPorConfirmar] = useState(false);
+  const porConfirmar = manualPorConfirmar || noteOnlySessionPending(
+    incidencia,
+    grupo ? groupClientIds : [clientId],
+    grupo ? groupNameOnly() : clientId ? [] : [nombreLibre],
+  );
   const [scopeAsk, setScopeAsk] = useState(false);
   const [cancelledIds, setCancelledIds] = useState<string[]>([]);
   const [cancelledOverrides, setCancelledOverrides] = useState<Session[]>([]);
